@@ -4,6 +4,12 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master]
+    paths-ignore:
+      - "source.json"
+      - "README.md"
+
+permissions:
+  contents: write
 
 jobs:
   build-ipa:
@@ -11,6 +17,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -26,12 +34,14 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             clean build
 
       - name: Package Cesta.ipa
+        id: pkg
         run: |
           mkdir -p Payload
           APP_PATH="build/Build/Products/Release-iphoneos/Cesta.app"
@@ -39,6 +49,15 @@ jobs:
           cp -R "$APP_PATH" Payload/
           zip -r9 Cesta.ipa Payload
           ls -lh Cesta.ipa
+          SIZE=$(stat -f%z Cesta.ipa)
+          SHA=$(shasum -a 256 Cesta.ipa | awk '{print $1}')
+          DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          TAG="v1.0.${{ github.run_number }}"
+          echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+          echo "date=$DATE" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "build=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
       - name: Upload Cesta.ipa artifact
         uses: actions/upload-artifact@v4
@@ -46,3 +65,86 @@ jobs:
           name: Cesta-iOS-IPA
           path: Cesta.ipa
           retention-days: 30
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.pkg.outputs.tag }}" Cesta.ipa \
+            --title "Cesta ${{ steps.pkg.outputs.tag }}" \
+            --notes "Compilación automática de Cesta para SideStore/AltStore (100% offline, modo oscuro estilo Apple, recorte de fondo no destructivo)." \
+            --latest
+
+      - name: Update SideStore source.json
+        env:
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.pkg.outputs.tag }}
+          BUILD_NUM: ${{ steps.pkg.outputs.build }}
+          IPA_SIZE: ${{ steps.pkg.outputs.size }}
+          IPA_SHA: ${{ steps.pkg.outputs.sha256 }}
+          REL_DATE: ${{ steps.pkg.outputs.date }}
+        run: |
+          python3 - <<'PYEOF'
+          import json, os
+
+          repo = os.environ["REPO"]
+          tag = os.environ["TAG"]
+          build_num = os.environ["BUILD_NUM"]
+          size = int(os.environ["IPA_SIZE"])
+          sha = os.environ["IPA_SHA"]
+          rel_date = os.environ["REL_DATE"]
+
+          owner = repo.split("/")[0]
+          icon_url = f"https://raw.githubusercontent.com/{repo}/main/Cesta/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+          source_url = f"https://raw.githubusercontent.com/{repo}/main/source.json"
+          download_url = f"https://github.com/{repo}/releases/download/{tag}/Cesta.ipa"
+
+          source = {
+              "name": "Cesta",
+              "subtitle": "Lista visual de compras 100% offline",
+              "description": "Fuente personal de SideStore/AltStore para instalar y actualizar Cesta en iPhone.",
+              "identifier": f"com.{owner.lower()}.cesta.source",
+              "sourceURL": source_url,
+              "iconURL": icon_url,
+              "apps": [
+                  {
+                      "name": "Cesta",
+                      "bundleIdentifier": "com.personal.cesta",
+                      "developerName": owner,
+                      "subtitle": "Lista visual de compras en modo oscuro",
+                      "localizedDescription": "Organiza tus compras con recuadros de fotos, recorte de fondo no destructivo, secciones personalizables, productos habituales y guardado nativo 100% offline en tu iPhone.",
+                      "iconURL": icon_url,
+                      "tintColor": "5FD0A4",
+                      "category": "lifestyle",
+                      "versions": [
+                          {
+                              "version": "1.0.0",
+                              "buildVersion": build_num,
+                              "date": rel_date,
+                              "localizedDescription": f"Compilación {tag} lista para SideStore (modo oscuro Liquid Glass, recorte de fondo, Taptic Engine y guardado en Documents/).",
+                              "downloadURL": download_url,
+                              "size": size,
+                              "sha256": sha,
+                              "minOSVersion": "15.0"
+                          }
+                      ],
+                      "appPermissions": {
+                          "entitlements": [],
+                          "privacy": {
+                              "NSCameraUsageDescription": "Cesta usa la cámara para tomar fotos de tus productos y guardarlas sin internet.",
+                              "NSPhotoLibraryUsageDescription": "Cesta accede a tu galería para elegir fotos de tus productos.",
+                              "NSPhotoLibraryAddUsageDescription": "Cesta puede guardar copias de tus imágenes si lo eliges."
+                          }
+                      }
+                  }
+              ]
+          }
+
+          with open("source.json", "w", encoding="utf-8") as f:
+              json.dump(source, f, ensure_ascii=False, indent=2)
+          PYEOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source.json
+          git commit -m "chore: update SideStore source.json for ${TAG} [skip ci]"
+          git push origin HEAD:main
