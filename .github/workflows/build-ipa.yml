@@ -1,0 +1,48 @@
+name: Build Cesta IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned Release app
+        run: |
+          xcodebuild \
+            -project Cesta.xcodeproj \
+            -scheme Cesta \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+
+      - name: Package Cesta.ipa
+        run: |
+          mkdir -p Payload
+          APP_PATH="build/Build/Products/Release-iphoneos/Cesta.app"
+          test -d "$APP_PATH"
+          cp -R "$APP_PATH" Payload/
+          zip -r9 Cesta.ipa Payload
+          ls -lh Cesta.ipa
+
+      - name: Upload Cesta.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cesta-iOS-IPA
+          path: Cesta.ipa
+          retention-days: 30

@@ -1,0 +1,43 @@
+name: Cesta
+options:
+  bundleIdPrefix: com.personal
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+    INFOPLIST_FILE: Cesta/Info.plist
+    GENERATE_INFOPLIST_FILE: NO
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+targets:
+  Cesta:
+    type: application
+    platform: iOS
+    sources:
+      - path: Cesta
+        excludes:
+          - "Info.plist"
+          - "Assets.xcassets"
+          - "Assets.xcassets/**"
+          - "Resources/**"
+      - path: Cesta/Assets.xcassets
+        buildPhase: resources
+      - path: Cesta/Resources/index.html
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: Cesta
+        PRODUCT_BUNDLE_IDENTIFIER: com.personal.cesta
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+        SWIFT_EMIT_LOC_STRINGS: NO
