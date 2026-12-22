@@ -18,12 +18,12 @@
       "versions": [
         {
           "version": "1.0.0",
-          "buildVersion": "1",
-          "date": "2026-12-22T19:11:08Z",
-          "localizedDescription": "Compilación v1.0.1 lista para SideStore (modo oscuro Liquid Glass, recorte de fondo, Taptic Engine y guardado en Documents/).",
-          "downloadURL": "https://github.com/Rena148/cesta-ios/releases/download/v1.0.1/Cesta.ipa",
-          "size": 294147,
-          "sha256": "de657d187e078859baad4d27204a6dc016d1e4c744eeedc76a054c9f34325d00",
+          "buildVersion": "2",
+          "date": "2026-12-22T22:12:00Z",
+          "localizedDescription": "Compilación v1.0.2 lista para SideStore (modo oscuro Liquid Glass, recorte de fondo, Taptic Engine y guardado en Documents/).",
+          "downloadURL": "https://github.com/Rena148/cesta-ios/releases/download/v1.0.2/Cesta.ipa",
+          "size": 2951290,
+          "sha256": "1fc70d1b9b6803fee62bb59701521fddc25b893a30474caa6d7397c739505573",
           "minOSVersion": "15.0"
         }
       ],
