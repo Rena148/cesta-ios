@@ -1,0 +1,40 @@
+{
+  "name": "Cesta",
+  "subtitle": "Lista visual de compras 100% offline",
+  "description": "Fuente personal de SideStore/AltStore para instalar y actualizar Cesta en iPhone.",
+  "identifier": "com.rena148.cesta.source",
+  "sourceURL": "https://raw.githubusercontent.com/Rena148/cesta-ios/main/source.json",
+  "iconURL": "https://raw.githubusercontent.com/Rena148/cesta-ios/main/Cesta/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
+  "apps": [
+    {
+      "name": "Cesta",
+      "bundleIdentifier": "com.personal.cesta",
+      "developerName": "Rena148",
+      "subtitle": "Lista visual de compras en modo oscuro",
+      "localizedDescription": "Organiza tus compras con recuadros de fotos, recorte de fondo no destructivo, secciones personalizables, productos habituales y guardado nativo 100% offline en tu iPhone.",
+      "iconURL": "https://raw.githubusercontent.com/Rena148/cesta-ios/main/Cesta/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
+      "tintColor": "5FD0A4",
+      "category": "lifestyle",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "1",
+          "date": "2026-12-22T19:11:08Z",
+          "localizedDescription": "Compilación v1.0.1 lista para SideStore (modo oscuro Liquid Glass, recorte de fondo, Taptic Engine y guardado en Documents/).",
+          "downloadURL": "https://github.com/Rena148/cesta-ios/releases/download/v1.0.1/Cesta.ipa",
+          "size": 294147,
+          "sha256": "de657d187e078859baad4d27204a6dc016d1e4c744eeedc76a054c9f34325d00",
+          "minOSVersion": "15.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSCameraUsageDescription": "Cesta usa la cámara para tomar fotos de tus productos y guardarlas sin internet.",
+          "NSPhotoLibraryUsageDescription": "Cesta accede a tu galería para elegir fotos de tus productos.",
+          "NSPhotoLibraryAddUsageDescription": "Cesta puede guardar copias de tus imágenes si lo eliges."
+        }
+      }
+    }
+  ]
+}
