@@ -72,8 +72,11 @@ jobs:
         run: |
           mkdir -p Payload
           APP_PATH="build/Build/Products/Release-iphoneos/Cesta.app"
-          test -f "$APP_PATH/Resources/index.html"
-          test -f "$APP_PATH/Resources/js/shopping.js"
+          test ! -d "$APP_PATH/Resources"
+          test -f "$APP_PATH/index.html"
+          test -f "$APP_PATH/js/shopping.js"
+          test -f "$APP_PATH/css/cesta.css"
+          test -f "$APP_PATH/images/leche.jpg"
           VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP_PATH/Info.plist")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           cp -R "$APP_PATH" Payload/

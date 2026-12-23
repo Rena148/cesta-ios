@@ -40,7 +40,16 @@ targets:
           - "Resources/**"
       - path: Cesta/Assets.xcassets
         buildPhase: resources
-      - path: Cesta/Resources
+      # Keep the reserved Resources directory out of the root of the iOS bundle.
+      - path: Cesta/Resources/index.html
+        buildPhase: resources
+      - path: Cesta/Resources/css
+        type: folder
+        buildPhase: resources
+      - path: Cesta/Resources/js
+        type: folder
+        buildPhase: resources
+      - path: Cesta/Resources/images
         type: folder
         buildPhase: resources
     settings:

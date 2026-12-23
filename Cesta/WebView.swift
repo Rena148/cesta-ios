@@ -33,7 +33,7 @@ struct CestaWebView: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate, UIDocumentPickerDelegate {
-        static let page = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Resources")
+        static let page = Bundle.main.url(forResource: "index", withExtension: "html")
         weak var web: WKWebView?
         private let queue = DispatchQueue(label: "com.personal.cesta.io", qos: .userInitiated)
         private let store = CestaStore()
