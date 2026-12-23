@@ -1,184 +1,192 @@
 import SwiftUI
-import UIKit
+import UniformTypeIdentifiers
 import WebKit
 
 struct CestaWebView: UIViewRepresentable {
-    func makeCoordinator() -> Coordinator {
-        Coordinator()
-    }
+    func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .default()
-        config.allowsInlineMediaPlayback = true
-        config.mediaTypesRequiringUserActionForPlayback = []
-
-        let contentController = WKUserContentController()
-        // Inject saved native JSON data from Documents/ before page JS runs (base64 avoids escaping issues)
-        let initScriptSource = context.coordinator.buildInitUserScript()
-        contentController.addUserScript(
-            WKUserScript(source: initScriptSource, injectionTime: .atDocumentStart, forMainFrameOnly: true)
-        )
-        contentController.add(context.coordinator, name: "cestaSaveState")
-        contentController.add(context.coordinator, name: "cestaSavePhotos")
-        contentController.add(context.coordinator, name: "cestaHaptic")
-        contentController.add(context.coordinator, name: "cestaExport")
-        config.userContentController = contentController
-
-        let webView = WKWebView(frame: .zero, configuration: config)
-        webView.navigationDelegate = context.coordinator
-        webView.uiDelegate = context.coordinator
-        webView.isOpaque = false
-        let bg = UIColor(red: 9.0 / 255.0, green: 10.0 / 255.0, blue: 13.0 / 255.0, alpha: 1.0)
-        webView.backgroundColor = bg
-        webView.scrollView.backgroundColor = bg
-        webView.scrollView.contentInsetAdjustmentBehavior = .never
-        webView.scrollView.showsHorizontalScrollIndicator = false
-        webView.scrollView.indicatorStyle = .white
-        webView.scrollView.keyboardDismissMode = .interactive
-        webView.allowsLinkPreview = false
-        webView.allowsBackForwardNavigationGestures = false
-
-        context.coordinator.webView = webView
-
-        if let indexURL = Bundle.main.url(forResource: "index", withExtension: "html") {
-            webView.loadFileURL(indexURL, allowingReadAccessTo: indexURL.deletingLastPathComponent())
+        let coordinator = context.coordinator
+        config.userContentController.addScriptMessageHandler(coordinator, contentWorld: .page, name: "cesta")
+        let web = WKWebView(frame: .zero, configuration: config)
+        web.navigationDelegate = coordinator
+        web.isOpaque = false
+        web.backgroundColor = .clear
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.scrollView.showsHorizontalScrollIndicator = false
+        web.scrollView.keyboardDismissMode = .interactive
+        web.allowsLinkPreview = false
+        coordinator.web = web
+        if let url = Coordinator.page {
+            web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         }
-
-        return webView
+        return web
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
-        weak var webView: WKWebView?
-        private let ioQueue = DispatchQueue(label: "com.personal.cesta.io", qos: .utility)
+    static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
+        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "cesta", contentWorld: .page)
+        UIApplication.shared.isIdleTimerDisabled = false
+        coordinator.dictation.finish(cancel: true)
+    }
 
-        private var documentsURL: URL {
-            FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    final class Coordinator: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate, UIDocumentPickerDelegate {
+        static let page = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Resources")
+        weak var web: WKWebView?
+        private let queue = DispatchQueue(label: "com.personal.cesta.io", qos: .userInitiated)
+        private let store = CestaStore()
+        let dictation = Dictation()
+        private var pickerRequest: (JSONObject, BridgeReply)?
+        private var awake = false
+
+        override init() {
+            super.init()
+            let center = NotificationCenter.default
+            center.addObserver(self, selector: #selector(flush), name: UIApplication.willResignActiveNotification, object: nil)
+            center.addObserver(self, selector: #selector(suspend), name: UIApplication.didEnterBackgroundNotification, object: nil)
+            center.addObserver(self, selector: #selector(resume), name: UIApplication.didBecomeActiveNotification, object: nil)
+            center.addObserver(self, selector: #selector(shortcut), name: .cestaShortcut, object: nil)
         }
 
-        private var stateFileURL: URL {
-            documentsURL.appendingPathComponent("cesta_state.json")
+        @objc private func flush() {
+            web?.evaluateJavaScript("if (typeof persistNow === 'function') { void persistNow() }")
+        }
+        @objc private func suspend() {
+            UIApplication.shared.isIdleTimerDisabled = false
+            dictation.finish(cancel: true)
+        }
+        @objc private func resume() {
+            UIApplication.shared.isIdleTimerDisabled = awake
+            shortcut()
+        }
+        @objc private func shortcut() {
+            web?.evaluateJavaScript("if (typeof processShortcut === 'function') { void processShortcut() }")
         }
 
-        private var photosFileURL: URL {
-            documentsURL.appendingPathComponent("cesta_photos.json")
+        private var presenter: UIViewController? {
+            var vc = web?.window?.rootViewController
+            while let next = vc?.presentedViewController { vc = next }
+            return vc
         }
 
-        func buildInitUserScript() -> String {
-            var lines: [String] = ["window.__CESTA_NATIVE__ = true;"]
-            if let stateData = try? Data(contentsOf: stateFileURL), !stateData.isEmpty {
-                lines.append("window.__CESTA_INIT_STATE_B64__ = '\(stateData.base64EncodedString())';")
-            }
-            if let photosData = try? Data(contentsOf: photosFileURL), !photosData.isEmpty {
-                lines.append("window.__CESTA_INIT_PHOTOS_B64__ = '\(photosData.base64EncodedString())';")
-            }
-            return lines.joined(separator: "\n")
-        }
-
-        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-            switch message.name {
-            case "cestaSaveState":
-                if let jsonStr = message.body as? String, let data = jsonStr.data(using: .utf8) {
-                    let url = stateFileURL
-                    ioQueue.async {
-                        try? data.write(to: url, options: .atomic)
-                    }
-                }
-            case "cestaSavePhotos":
-                if let jsonStr = message.body as? String, let data = jsonStr.data(using: .utf8) {
-                    let url = photosFileURL
-                    ioQueue.async {
-                        try? data.write(to: url, options: .atomic)
-                    }
-                }
-            case "cestaHaptic":
-                let style: UIImpactFeedbackGenerator.FeedbackStyle
-                if let ms = message.body as? NSNumber, ms.intValue >= 10 {
-                    style = .medium
-                } else {
-                    style = .light
-                }
-                DispatchQueue.main.async {
-                    let gen = UIImpactFeedbackGenerator(style: style)
-                    gen.prepare()
-                    gen.impactOccurred()
-                }
-            case "cestaExport":
-                guard let dict = message.body as? [String: Any],
-                      let rawName = dict["filename"] as? String,
-                      let content = dict["content"] as? String,
-                      let data = content.data(using: .utf8) else { return }
-                let safeName = (rawName as NSString).lastPathComponent
-                let outName = safeName.isEmpty ? "cesta-respaldo.json" : safeName
-                let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(outName)
-                do {
-                    try data.write(to: tempURL, options: .atomic)
-                    DispatchQueue.main.async {
-                        self.presentShareSheet(fileURL: tempURL)
-                    }
-                } catch {
-                    return
-                }
-            default:
-                break
-            }
-        }
-
-        private func presentShareSheet(fileURL: URL) {
-            guard let topVC = findTopViewController() else { return }
-            let activity = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
-            if let popover = activity.popoverPresentationController {
-                popover.sourceView = topVC.view
-                popover.sourceRect = CGRect(x: topVC.view.bounds.midX, y: topVC.view.bounds.midY, width: 0, height: 0)
-                popover.permittedArrowDirections = []
-            }
-            topVC.present(activity, animated: true)
-        }
-
-        private func findTopViewController() -> UIViewController? {
-            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            let root = scenes
-                .first { $0.activationState == .foregroundActive }?
-                .windows.first { $0.isKeyWindow }?.rootViewController
-                ?? scenes.first?.windows.first?.rootViewController
-            var current = root
-            while let presented = current?.presentedViewController {
-                current = presented
-            }
-            return current
-        }
-
-        // Open external http/https links (e.g. "Buscar foto") in Safari instead of trapping inside WKWebView
-        func webView(
-            _ webView: WKWebView,
-            decidePolicyFor navigationAction: WKNavigationAction,
-            decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
-        ) {
-            if let url = navigationAction.request.url,
-               let scheme = url.scheme?.lowercased(),
-               scheme == "http" || scheme == "https" {
-                UIApplication.shared.open(url)
-                decisionHandler(.cancel)
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
+                                   replyHandler reply: @escaping (Any?, String?) -> Void) {
+            guard message.frameInfo.isMainFrame, let page = Self.page,
+                  message.webView?.url?.standardizedFileURL == page.standardizedFileURL,
+                  let args = message.body as? JSONObject, let op = args["op"] as? String else {
+                reply(nil, "Origen no permitido")
                 return
             }
-            decisionHandler(.allow)
+            switch op {
+            case "appearance":
+                let theme = args["theme"] as? String
+                let style: UIUserInterfaceStyle = theme == "auto" ? .unspecified : (theme == "light" ? .light : .dark)
+                web?.window?.overrideUserInterfaceStyle = style
+                web?.backgroundColor = theme == "oled" ? .black : .systemBackground
+                reply(true, nil)
+            case "awake":
+                awake = args["value"] as? Bool == true
+                UIApplication.shared.isIdleTimerDisabled = awake
+                reply(true, nil)
+            case "haptic":
+                UIImpactFeedbackGenerator(style: (args["ms"] as? Int ?? 0) >= 10 ? .medium : .light).impactOccurred()
+                reply(true, nil)
+            case "icon":
+                let app = UIApplication.shared
+                guard app.supportsAlternateIcons else { reply(nil, "Icono no disponible"); return }
+                let next: String? = app.alternateIconName == nil ? "Menta" : (app.alternateIconName == "Menta" ? "Violeta" : nil)
+                app.setAlternateIconName(next, completionHandler: { error in
+                    DispatchQueue.main.async { if let error = error { reply(nil, error.localizedDescription) } else { reply(true, nil) } }
+                })
+            case "shortcut":
+                reply(ShortcutQueue.take(), nil)
+            case "dictate":
+                guard let vc = presenter else { reply(nil, "Sin ventana"); return }
+                dictation.start(from: vc, reply: reply)
+            case "createShared", "openShared":
+                guard pickerRequest == nil, let vc = presenter else { reply(nil, "Selector ocupado"); return }
+                let type: UTType = op == "createShared" ? .folder : .json
+                let picker = UIDocumentPickerViewController(forOpeningContentTypes: [type], asCopy: false)
+                pickerRequest = (args, reply)
+                picker.delegate = self
+                vc.present(picker, animated: true)
+            default:
+                work(reply) {
+                    switch op {
+                    case "load": return try self.store.load(previous: args["previous"] as? Bool == true)
+                    case "save": try self.store.save(args); return true
+                    case "photo": return try self.store.photo(args["key"] as? String ?? "")
+                    case "scan", "receipt": return try Capture.recognize(args)
+                    case "readShared", "writeShared", "unlink": return try SharedFiles.access(args)
+                    case "export":
+                        guard let name = args["filename"] as? String, let content = args["content"] as? String,
+                              name.hasSuffix(".json"), name == (name as NSString).lastPathComponent else { throw CestaError.invalid }
+                        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+                        let url = file.appendingPathComponent(name)
+                        try Data(content.utf8).write(to: url, options: .atomic)
+                        DispatchQueue.main.async { self.share(url) }
+                        return true
+                    default: throw CestaError.invalid
+                    }
+                }
+            }
         }
 
-        // Handle target="_blank" links
-        func webView(
-            _ webView: WKWebView,
-            createWebViewWith configuration: WKWebViewConfiguration,
-            for navigationAction: WKNavigationAction,
-            windowFeatures: WKWindowFeatures
-        ) -> WKWebView? {
-            if let url = navigationAction.request.url,
-               let scheme = url.scheme?.lowercased(),
-               scheme == "http" || scheme == "https" {
+        private func work(_ reply: @escaping BridgeReply, run: @escaping () throws -> Any?) {
+            let app = UIApplication.shared
+            let token = app.beginBackgroundTask(withName: "Cesta")
+            queue.async {
+                let result = Result { try run() }
+                DispatchQueue.main.async {
+                    defer { if token != .invalid { app.endBackgroundTask(token) } }
+                    switch result {
+                    case .success(let value): reply(value ?? NSNull(), nil)
+                    case .failure(let error): reply(nil, error.localizedDescription)
+                    }
+                }
+            }
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            pickerRequest?.1(nil, "Cancelado")
+            pickerRequest = nil
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            guard let (args, reply) = pickerRequest else { return }
+            pickerRequest = nil
+            guard let url = urls.first else { reply(nil, "Falta archivo"); return }
+            work(reply) { try SharedFiles.choose(url, message: args) }
+        }
+
+        private func share(_ url: URL) {
+            guard let vc = presenter else { return }
+            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            sheet.popoverPresentationController?.sourceView = vc.view
+            sheet.popoverPresentationController?.sourceRect = CGRect(x: vc.view.bounds.midX, y: vc.view.bounds.midY, width: 1, height: 1)
+            sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: url) }
+            vc.present(sheet, animated: true)
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            awake = false
+            UIApplication.shared.isIdleTimerDisabled = false
+            if let url = Self.page { webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent()) }
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            if let url = action.request.url, url.isFileURL, url.standardizedFileURL == Self.page?.standardizedFileURL {
+                decisionHandler(.allow)
+                return
+            }
+            if let url = action.request.url, url.scheme == "https", action.navigationType == .linkActivated {
                 UIApplication.shared.open(url)
             }
-            return nil
+            decisionHandler(.cancel)
         }
     }
 }

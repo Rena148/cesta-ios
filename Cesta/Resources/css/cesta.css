@@ -1,0 +1,475 @@
+[data-theme="light"] {
+  color-scheme: light;
+  --outer-bg: #e6eee9;
+  --bg: #f4f7f5;
+  --text: #142722;
+  --muted: #52655f;
+  --dim: #576860;
+  --surface: white;
+  --surface-elev: white;
+  --surface-2: #eaf0ee;
+  --surface-3: #d1dfdb;
+  --line: #15292114;
+  --line-2: #15292125;
+  --glass-bar: #f5faf7ed;
+  --glass-dock: #ffffffed;
+  --accent: #096648;
+  --accent-ink: white;
+  --amber: #905406;
+  --coral: #aa303c;
+}
+:root[data-theme="light"][data-accent="ice"] {
+  --accent: #1d5986;
+}
+:root[data-theme="light"][data-accent="titanium"] {
+  --accent: #394853;
+}
+:root[data-theme="light"][data-accent="amber"] {
+  --accent: #905406;
+}
+[data-theme="oled"] {
+  --bg: black;
+  --outer-bg: black;
+  --surface: #080808;
+  --accent-glow: transparent;
+  --glass-bar: #000e;
+}
+[data-theme="light"] :is(.panel, .dock-capsule, .hero-card, .card, .cards-list, .toast) {
+  box-shadow: 0 4px 14px #1639280c;
+}
+[data-theme="light"] :is(.qty-badge, .check-btn, .photo-preview-tag, .urgent-badge, .add-back-chip) {
+  background: var(--surface);
+  color: var(--text);
+}
+[data-theme="light"] .check-btn.done {
+  background: var(--accent);
+  color: white;
+}
+.sheet,
+.sheet-foot,
+.toast {
+  background: var(--surface);
+}
+.sheet {
+  max-height: 92vh;
+  max-height: 92dvh;
+}
+h1.large-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-bottom: 2px;
+}
+h2 {
+  font-size: 19px;
+  letter-spacing: -0.5px;
+  margin: 0;
+}
+small,
+.sub {
+  font-size: 12.5px;
+  color: var(--muted);
+  display: block;
+  font-weight: 450;
+}
+main {
+  gap: 14px;
+  min-width: 0;
+}
+.line,
+.listLink,
+.tools,
+.tips,
+.tips button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.line > * {
+  min-width: 0;
+}
+.copy,
+summary,
+.line label,
+.line span {
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.copy strong {
+  font-size: 16px;
+}
+.copy small {
+  margin-top: 3px;
+}
+.summary {
+  padding: 18px;
+  border-radius: 24px;
+  background: linear-gradient(125deg, var(--accent-soft), transparent), var(--surface);
+  border: 1px solid var(--accent-ring);
+}
+.summary .copy strong {
+  font-size: 21px;
+  letter-spacing: -0.5px;
+}
+.summary .primary-btn {
+  flex-shrink: 0;
+}
+.budget {
+  display: grid;
+  gap: 7px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-2);
+  margin-top: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.budget b {
+  font-size: 23px;
+  letter-spacing: -0.6px;
+}
+.budget b small {
+  display: inline;
+  letter-spacing: 0;
+}
+.budget .line span {
+  color: var(--accent);
+  font-size: 13px;
+}
+.near {
+  --accent: var(--amber);
+}
+.over {
+  --accent: var(--coral);
+}
+.meter {
+  height: 7px;
+  border-radius: 12px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.meter i {
+  background: var(--accent);
+  display: block;
+  height: 100%;
+  border-radius: 12px;
+}
+.listPanel .line,
+.panel > .line,
+.panel > small {
+  padding: 12px 16px;
+}
+.panel > .line + .line {
+  border-top: 1px solid var(--line);
+}
+.listLink {
+  flex: 1;
+}
+.listLink b,
+.tips b {
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding: 4px 9px;
+  border-radius: 10px;
+}
+.selected strong {
+  color: var(--accent);
+}
+.tips {
+  overflow: auto;
+  justify-content: flex-start;
+  scroll-snap-type: x mandatory;
+}
+.tips button {
+  scroll-snap-align: start;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--surface);
+  padding: 10px 12px;
+}
+.tips img,
+.tips .icon-stage {
+  position: static;
+  object-fit: cover;
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
+  font-size: 26px;
+}
+.tips .copy {
+  max-width: 135px;
+}
+.tips strong {
+  font-size: 14px;
+}
+.tools {
+  gap: 5px;
+}
+.tools button {
+  flex: 1;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.pop {
+  padding: 20px 20px calc(24px + var(--safe-bottom));
+  background: var(--surface);
+  border-radius: 24px 24px 0 0;
+  width: min(100%, 500px);
+  max-height: 88vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: sheetUp 0.22s ease;
+}
+.pop > * {
+  flex-shrink: 0;
+}
+.pop label {
+  display: block;
+  font-weight: 550;
+}
+.pop label .input {
+  margin: 6px 0 15px;
+}
+.pop p {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.pop .amount {
+  max-width: 112px;
+}
+.pop textarea.input {
+  height: 175px;
+}
+.pop details {
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--surface-elev);
+}
+.pop details .line {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pop details button {
+  margin-top: 8px;
+}
+.balance {
+  color: var(--muted);
+  font-size: 13px;
+}
+summary {
+  cursor: pointer;
+}
+#popup {
+  z-index: 65;
+}
+.toast {
+  z-index: 80;
+}
+#saveWarning {
+  background: var(--coral-soft);
+  color: var(--coral);
+  padding: 12px 16px;
+}
+.prefs .input {
+  width: auto;
+}
+.prefs input[type="checkbox"] {
+  width: 23px;
+  height: 23px;
+  accent-color: var(--accent);
+}
+.sec-emoji-box {
+  touch-action: none;
+  cursor: grab;
+}
+[data-edit] {
+  touch-action: pan-y pinch-zoom;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cutout-stage img {
+  filter: drop-shadow(0 6px 5px #0004);
+}
+.dock-glider {
+  width: calc((100% - 10px) / 4);
+  background: var(--accent-soft);
+}
+.dock-capsule {
+  grid-template-columns: repeat(4, 1fr);
+}
+.dock-btn {
+  font-size: 11px;
+  min-width: 0;
+}
+.market .topbar {
+  position: relative;
+}
+.market #marketBar {
+  position: sticky;
+  top: 0;
+  z-index: 31;
+  padding: calc(var(--safe-top) + 10px) 18px 10px;
+  background: var(--surface);
+  box-shadow: 0 6px 20px #0002;
+}
+.market .row-check-btn {
+  height: 46px;
+  width: 46px;
+}
+.market .list-row {
+  min-height: 80px;
+}
+.market .list-title,
+.large
+  :is(
+    .list-title,
+    .card-title,
+    .setting-copy strong,
+    .input,
+    .section-title-btn,
+    .list-sub,
+    .copy strong,
+    .primary-btn,
+    small
+  ) {
+  font-size: 17px;
+}
+.large .card-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.large .cards-grid {
+  grid-template-columns: 1fr;
+}
+.large .setting-row {
+  flex-wrap: wrap;
+}
+.still * {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (max-width: 375px) {
+  .dock-btn {
+    font-size: 10px;
+  }
+  .dock-float-wrap {
+    width: calc(100% - 16px);
+    gap: 5px;
+  }
+  .line :is(.primary-btn, .secondary-btn) {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .list-row,
+  .list-right {
+    gap: 6px;
+  }
+  main {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .list-thumb {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+[data-theme="light"] .sec-pill.active {
+  color: white;
+  background: var(--accent);
+  box-shadow: none;
+}
+[data-theme="light"] .row-check-btn:not(.done) {
+  border-color: #718a80;
+}
+[data-theme="light"] .check-btn:not(.done) {
+  color: transparent;
+  border-color: var(--muted);
+}
+[data-theme="light"] .mini-btn {
+  color: var(--muted);
+}
+[data-theme="light"] .ring-track {
+  stroke: var(--line-2);
+}
+[data-theme="light"] .dock-glider {
+  background: var(--accent-soft);
+}
+[data-theme="light"] .add-back-chip.in-list {
+  background: var(--accent);
+  color: white;
+}
+[data-theme="light"] .urgent-badge {
+  background: #ffe5a8;
+  color: #502f00;
+}
+[data-theme="light"] .sheet-grab {
+  background: var(--line-2);
+}
+[data-theme="light"] .sec-pill.active .cnt {
+  opacity: 1;
+}
+.toast {
+  max-width: calc(100% - 24px);
+}
+body.sheet-open {
+  overflow: hidden;
+}
+.market .header-row {
+  padding-bottom: 4px;
+}
+.market #viewToggleBtn {
+  display: none;
+}
+#popup .priceHistory {
+  display: grid;
+  gap: 6px;
+}
+#popup h3 {
+  margin: 6px 0 0;
+}
+#popup .priceHistory b {
+  color: var(--accent);
+}
+#popup .priceHistory .line {
+  padding: 5px 0;
+}
+#popup .priceHistory small {
+  text-align: right;
+}
+#popup .priceHistory + .priceHistory {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+@media (max-width: 360px) {
+  .tools button {
+    font-size: 11px;
+    padding: 0 3px;
+  }
+  .summary .copy strong {
+    font-size: 17px;
+  }
+  .dock-capsule {
+    overflow: hidden;
+  }
+}
+.loadFailed :is(#dockWrap, #topActions, #offlineStatusBtn, #sectionsStrip) {
+  display: none !important;
+}
+.loadFailed .panel {
+  padding: 18px;
+}

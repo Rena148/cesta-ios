@@ -28,7 +28,13 @@
 	<true/>
 	<key>UIFileSharingEnabled</key>
 	<true/>
-	<key>NSCameraUsageDescription</key>
+  <key>CestaGroup</key>
+  <string>$(CESTA_GROUP)</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Cesta usa el micrófono para dictar los productos de la lista.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Cesta reconoce en el dispositivo el nombre y la cantidad que dictas.</string>
+  <key>NSCameraUsageDescription</key>
 	<string>Cesta usa la cámara para tomar fotos de tus productos y guardarlas sin internet.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Cesta accede a tu galería para elegir fotos de tus productos.</string>
@@ -39,8 +45,6 @@
 		<key>UIColorName</key>
 		<string>LaunchBg</string>
 	</dict>
-	<key>UIStatusBarStyle</key>
-	<string>UIStatusBarStyleLightContent</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
@@ -52,9 +56,5 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<key>UIUserInterfaceStyle</key>
-	<string>Dark</string>
-	<key>UIViewControllerBasedStatusBarAppearance</key>
-	<false/>
 </dict>
 </plist>

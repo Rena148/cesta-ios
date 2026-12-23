@@ -10,7 +10,6 @@ struct CestaApp: App {
                 CestaWebView()
                     .ignoresSafeArea()
             }
-            .preferredColorScheme(.dark)
         }
     }
 }

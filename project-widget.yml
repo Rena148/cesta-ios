@@ -1,0 +1,30 @@
+include:
+  - project.yml
+name: Cesta
+settings:
+  base:
+    CESTA_GROUP: group.com.personal.cesta
+targets:
+  Cesta:
+    dependencies:
+      - target: CestaWidget
+        embed: true
+    settings:
+      base:
+        CODE_SIGNING_ALLOWED: YES
+        CODE_SIGNING_REQUIRED: YES
+        CODE_SIGN_IDENTITY: "Apple Development"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) CESTA_WIDGET"
+        CODE_SIGN_ENTITLEMENTS: Widget/Shared.entitlements
+  CestaWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget/CestaWidget.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.personal.cesta.widget
+        CODE_SIGN_ENTITLEMENTS: Widget/Shared.entitlements
+        INFOPLIST_FILE: Widget/Info.plist
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES

@@ -7,3 +7,6 @@ Payload/
 *.ipa
 *.dSYM.zip
 xcuserdata/
+Cesta/Assets.xcassets/Menta.appiconset/
+Cesta/Assets.xcassets/Violeta.appiconset/
+node_modules/

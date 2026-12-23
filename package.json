@@ -1,0 +1,10 @@
+{
+  "name": "cesta-ios",
+  "private": true,
+  "scripts": {
+    "test": "node --test Tests/model.test.cjs && node Tests/ui.cjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}
