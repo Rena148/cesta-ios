@@ -24,20 +24,38 @@ final class CestaTests: XCTestCase {
     }
 
     @MainActor
+    private func findWebView(in view: UIView) -> WKWebView? {
+        if let web = view as? WKWebView { return web }
+        for child in view.subviews {
+            if let web = findWebView(in: child) { return web }
+        }
+        return nil
+    }
+
+    @MainActor
     func testOfflineBundleAndBridge() async throws {
         let page = try XCTUnwrap(CestaWebView.Coordinator.page)
-        let config = WKWebViewConfiguration()
-        let coordinator = CestaWebView.Coordinator()
-        config.userContentController.addScriptMessageHandler(coordinator, contentWorld: .page, name: "cesta")
-        let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: config)
-        coordinator.web = web
-        web.navigationDelegate = coordinator
-        web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
-        for _ in 0..<100 {
-            try await Task.sleep(nanoseconds: 150_000_000)
-            let result = try? await web.evaluateJavaScript("typeof ready !== 'undefined' && ready && !dirty && !saving && !!native && document.querySelectorAll('[data-list]').length > 0")
-            if result as? Bool == true { return }
+        var diagnostic = "No hay una vista web en la ventana"
+        // Inspect the actual SwiftUI host instead of starting a second SQLite client.
+        for _ in 0..<180 {
+            try await Task.sleep(nanoseconds: 250_000_000)
+            let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }
+            guard let web = windows.compactMap({ findWebView(in: $0) }).first else { continue }
+            diagnostic = "url=\(web.url?.lastPathComponent ?? "nil") loading=\(web.isLoading)"
+            if web.url?.lastPathComponent != page.lastPathComponent || web.isLoading { continue }
+            do {
+                let value = try await web.evaluateJavaScript("""
+                (() => {
+                  const status = document.querySelector("#eyebrowText")?.textContent;
+                  const lists = document.querySelectorAll("[data-list]").length;
+                  if (typeof ready !== "undefined" && ready && !dirty && !saving && !!native && lists > 0) return "ready";
+                  return JSON.stringify({status, lists, doc:document.readyState, bridge:typeof native, errors:window.cestaErrors});
+                })()
+                """)
+                if value as? String == "ready" { return }
+                diagnostic = String(describing: value)
+            } catch { diagnostic = String(describing: error) }
         }
-        XCTFail("No se abrió la lista con los recursos incluidos y el puente SQLite")
+        XCTFail("No se abrió la lista con el puente SQLite. \(diagnostic)")
     }
 }

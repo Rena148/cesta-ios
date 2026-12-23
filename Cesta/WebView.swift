@@ -8,6 +8,13 @@ struct CestaWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         let coordinator = context.coordinator
+        #if DEBUG
+        config.userContentController.addUserScript(WKUserScript(source: """
+        window.cestaErrors = [];
+        addEventListener("error", e => window.cestaErrors.push(e.message || e.target?.src || "resource"), true);
+        addEventListener("unhandledrejection", e => window.cestaErrors.push(String(e.reason)));
+        """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        #endif
         config.userContentController.addScriptMessageHandler(coordinator, contentWorld: .page, name: "cesta")
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = coordinator
@@ -34,6 +41,10 @@ struct CestaWebView: UIViewRepresentable {
 
     final class Coordinator: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate, UIDocumentPickerDelegate {
         static let page = Bundle.main.url(forResource: "index", withExtension: "html")
+        private static func isLocalPage(_ url: URL?) -> Bool {
+            guard let url = url, url.isFileURL, let page = page else { return false }
+            return url.resolvingSymlinksInPath().standardizedFileURL.path == page.resolvingSymlinksInPath().standardizedFileURL.path
+        }
         weak var web: WKWebView?
         private let queue = DispatchQueue(label: "com.personal.cesta.io", qos: .userInitiated)
         private let store = CestaStore()
@@ -73,8 +84,8 @@ struct CestaWebView: UIViewRepresentable {
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
                                    replyHandler reply: @escaping (Any?, String?) -> Void) {
-            guard message.frameInfo.isMainFrame, let page = Self.page,
-                  message.webView?.url?.standardizedFileURL == page.standardizedFileURL,
+            guard message.frameInfo.isMainFrame, message.webView === web,
+                  Self.isLocalPage(message.frameInfo.request.url),
                   let args = message.body as? JSONObject, let op = args["op"] as? String else {
                 reply(nil, "Origen no permitido")
                 return
@@ -179,7 +190,7 @@ struct CestaWebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-            if let url = action.request.url, url.isFileURL, url.standardizedFileURL == Self.page?.standardizedFileURL {
+            if Self.isLocalPage(action.request.url) {
                 decisionHandler(.allow)
                 return
             }

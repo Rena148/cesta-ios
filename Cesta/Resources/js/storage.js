@@ -120,7 +120,8 @@ async function persistNow() {
     } else await writeBrowser(snapshot);
     $("saveWarning").hidden = true;
     if (!dirty) statusLabel(true);
-  } catch {
+  } catch (error) {
+    window.cestaErrors?.push("save: " + String(error));
     dirty = true;
     saveError();
     saving = false;
@@ -203,7 +204,8 @@ async function loadData() {
       await persistNow();
     }
     processShortcut();
-  } catch {
+  } catch (error) {
+    window.cestaErrors?.push("load: " + String(error));
     ready = false;
     document.body.classList.add("loadFailed");
     $("eyebrowText").textContent = "Lectura interrumpida";
