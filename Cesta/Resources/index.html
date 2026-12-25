@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#07080A" />
     <meta
       name="description"
-      content="Cesta — Lista visual de compras premium en modo oscuro, con recuadros de fotos, recorte de fondo, secciones y funcionamiento 100% sin internet."
+      content="Cesta — Listas de compras sin conexión y consulta opcional de productos de EE. UU."
     />
     <meta
       http-equiv="Content-Security-Policy"
@@ -392,7 +392,7 @@
               class="input"
               id="fName"
               placeholder="Ej. Jamón de pavo, Leche, Aguacate…"
-              maxlength="60"
+              maxlength="120"
             />
           </div>
 
@@ -441,7 +441,7 @@
             <p id="previousPrice" class="sub"></p>
             <label class="field-label" for="barcode">Código de barras</label>
             <div class="line">
-              <input id="barcode" class="input" inputmode="numeric" maxlength="48" />
+              <input id="barcode" class="input" maxlength="48" autocapitalize="off" autocorrect="off" />
               <button class="secondary-btn" id="readCode">Escanear</button>
             </div>
           </div>
@@ -459,6 +459,11 @@
               placeholder="Ej. Sin sulfatos, marca favorita, pasillo 3"
               maxlength="80"
             />
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="fDescription">Descripción del producto</label>
+            <textarea class="input" id="fDescription" maxlength="500" rows="3" placeholder="Detalles del producto o del empaque"></textarea>
           </div>
 
           <div class="switch-row" id="urgentToggleRow" role="button" tabindex="0">
@@ -555,7 +560,9 @@
           <div class="info-callout">
             <strong>Guardado local.</strong>
             Las compras funcionan sin conexión. Solo se intercambian listas si eliges compartirlas. La
-            búsqueda de fotos abre tu navegador.
+              búsqueda de fotos y los enlaces a tiendas se abren fuera de Cesta. La consulta opcional de
+              productos envía el código a UPCitemdb y, si hace falta, a Open Food Facts. Las fotos de catálogo se descargan
+              desde servidores de imágenes. Tus propias fotos se procesan aquí.
           </div>
           <div class="info-callout">
             <strong>Consejo para recortes perfectos en iPhone:</strong>
@@ -586,13 +593,16 @@
       <section class="pop" role="dialog" aria-modal="true" aria-labelledby="popTitle"></section>
     </div>
     <input class="hidden-input" type="file" id="visionInput" accept="image/*" capture="environment" />
+    <input class="hidden-input" type="file" id="scanGallery" accept="image/*" />
     <input type="file" id="importJsonInput" class="hidden-input" accept="application/json,.json" />
     <script defer src="js/catalog.js"></script>
     <script defer src="js/model.js"></script>
+    <script defer src="js/products.js"></script>
     <script defer src="js/storage.js"></script>
     <script defer src="js/app.js"></script>
     <script defer src="js/editor.js"></script>
     <script defer src="js/shopping.js"></script>
+    <script defer src="js/scanner.js"></script>
     <script defer src="js/sync.js"></script>
   </body>
 </html>

@@ -4,7 +4,8 @@ const { pathToFileURL } = require("node:url");
 const { chromium } = require("playwright-core");
 const url = pathToFileURL(path.resolve("Cesta/Resources/index.html")).href;
 (async () => {
-  const browser = await chromium.launch({ channel: "chrome" });
+  const browser = await chromium.launch(process.env.CHROME_PATH
+    ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" });
   const errors = [];
   const page = await browser.newPage({
     viewport: { width: 390, height: 844 },
@@ -72,6 +73,8 @@ const url = pathToFileURL(path.resolve("Cesta/Resources/index.html")).href;
     await act("scan");
     await fill("manualCode", "1234567");
     await click("#lookup");
+    assert.equal(await page.inputValue("#scanName"), "Galletas");
+    await click("#useScan");
     assert.equal(await value("state.items.length"), 2);
     await act("receipt");
     await fill("ticket", "Pan 25.00\nIVA 1.00\nTotal 25.00");
@@ -156,6 +159,25 @@ const url = pathToFileURL(path.resolve("Cesta/Resources/index.html")).href;
                   return true;
                 case "shortcut":
                   return "";
+                case "liveScan":
+                  return store.live;
+                case "scan":
+                  return store.codes;
+                case "shelf":
+                  return "OUR PRICE $3 98\nUNIT PRICE 42¢";
+                case "productPhoto":
+                  store.imageUrl = m.url;
+                  if (store.slowPhoto) return new Promise((resolve) => { store.finishPhoto = resolve; });
+                  return store.photo;
+                case "photo":
+                  return store.photo;
+                case "product":
+                  (store.queries ||= []).push(m);
+                  if (store.offline) throw Error("offline");
+                  if (store.delayed) return new Promise((resolve) => { store.resolve = resolve; });
+                  if (m.provider === "food")
+                    return { product: { code: m.code, product_name_en: "Food", quantity: "12 oz" } };
+                  return { items: store.products || [] };
                 default:
                   return true;
               }
@@ -212,6 +234,106 @@ const url = pathToFileURL(path.resolve("Cesta/Resources/index.html")).href;
     await act("resume");
     assert.equal(await value("state.items.filter(i=>i.later).length"), 0);
     console.log("OK • lectura fallida, migración v7 y gesto de posponer");
+    await value(() => {
+      const canvas = document.createElement("canvas");
+      mock.photo = canvas.toDataURL("image/jpeg");
+      mock.live = { value: "0049000042566" };
+      mock.products = [{ upc: "049000042566", title: "Soda", description: "Bebida sin azúcar", images: ["https://i5.walmartimages.com/a.jpg"],
+        offers: [{ domain: "walmart.com", currency: "", price: 5.49, updated_t: Date.now()/1000-100 }] }];
+    });
+    await act("scan");
+    await click("#liveScan");
+    assert.equal(await value("mock.queries"), undefined);
+    assert.equal(await page.inputValue("#scanStore"), "walmart");
+    await click("#getProduct");
+    await page.waitForSelector("#useOffer");
+    assert.equal(await page.inputValue("#scanName"), "Soda");
+    assert.equal(await page.innerText("#scanDescription"), "Bebida sin azúcar");
+    await page.waitForFunction(() => document.getElementById("scanPhoto").naturalWidth > 0);
+    assert.equal(await value("mock.imageUrl"), "https://i5.walmartimages.com/a.jpg");
+    assert.equal(await page.inputValue("#scanPrice"), "");
+    assert.deepEqual(await value("mock.queries"), [{ op: "product", provider: "upc", code: "049000042566" }]);
+    await page.selectOption("#scanStore", "costco");
+    assert.equal(await page.locator("#useOffer").count(), 0);
+    assert.match(await page.getAttribute("#shopLink", "href"), /^https:\/\/www\.costco\.com\//);
+    await page.selectOption("#scanStore", "walmart");
+    await click("#useOffer");
+    assert.equal(await page.inputValue("#scanPrice"), "5.49");
+    const pricePicker = page.waitForEvent("filechooser");
+    await click("#shelf");
+    await (await pricePicker).setFiles("Cesta/Resources/images/leche.jpg");
+    await page.waitForSelector("#shelfOptions button");
+    assert.equal(await page.locator("#shelfOptions button").count(), 2);
+    assert.equal(await page.inputValue("#scanPrice"), "5.49");
+    await click("#shelfOptions button");
+    await click("#useScan");
+    await saved();
+    assert.equal(await value("state.items[0].price"), 3.98);
+    assert.equal(await value("mock.snapshot.customPhotos[state.items[0].photoRef]"), await value("mock.photo"));
+    assert.equal(await value("decodeSnapshot(mock.snapshot).next.items[0].description"), "Bebida sin azúcar");
+    await value("productCache.clear();mock.offline=true");
+    await value("state.items[0].checked=true; state.items[0].qty=2; state.items[0].priceMode='total'");
+    await act("scan");
+    await fill("manualCode", "00049000042566");
+    await click("#lookup");
+    assert.equal(await page.inputValue("#scanName"), "Soda");
+    assert.equal(await page.innerText("#scanPriceLabel"), "Total del producto ($)");
+    assert.equal(await page.innerText("#scanDescription"), "Bebida sin azúcar");
+    assert.equal(await page.getAttribute("#scanPhoto", "src"), await value("mock.photo"));
+    await click("#useScan");
+    assert.deepEqual(await value("[state.items.length,state.items[0].checked,lineCost(state.items[0])]"), [11,true,398]);
+    await act("scan");
+    await value("mock.offline=false");
+    await click("#autoProduct");
+    await value('mock.codes=[{value:"https://example.com/login"},{value:"036000291452"},{value:"0036000291452"},{value:"1234567"}]');
+    const codePicker = page.waitForEvent("filechooser");
+    await click("#fileScan");
+    await (await codePicker).setFiles("Cesta/Resources/images/leche.jpg");
+    await page.waitForSelector("#scanNotice button");
+    assert.equal(await page.locator("#scanNotice button").count(), 2);
+    await click("#scanNotice button");
+    await page.waitForFunction(() => document.getElementById("scanName").value === "Food");
+    assert.equal(await value("mock.queries.at(-1).provider"), "food");
+    await click("#againScan");
+    await value("mock.offline=true");
+    await fill("manualCode", "5449000000996");
+    await click("#lookup");
+    await page.waitForFunction(() => document.getElementById("productStatus").textContent.includes("conexión"));
+    await fill("scanName", "Manual");
+    await click("#scanDetails");
+    assert.equal(await page.inputValue("#fName"), "Manual");
+    await value("mock.offline=false; mock.delayed=true");
+    await click("#readCode");
+    await click("#lookup");
+    await page.waitForFunction(() => !!mock.resolve);
+    await fill("scanName", "Mi nombre");
+    await value('mock.slowPhoto=true;mock.resolve({items:[{upc:"5449000000996",title:"Otro nombre",description:"Descripción",images:["https://i5.walmartimages.com/b.jpg"]}]})');
+    await page.waitForFunction(() => !!mock.finishPhoto);
+    await click("#skipPhoto");
+    await value("mock.finishPhoto(mock.photo)");
+    await click("#useScan");
+    assert.equal(await page.inputValue("#fName"), "Mi nombre");
+    assert.equal(await page.inputValue("#fDescription"), "Descripción");
+    assert.notEqual(await value("draftItem.photoType"), "custom");
+    await click("#btnSaveItem");
+    await saved();
+    assert.equal(await value("state.items[0].barcode"), "5449000000996");
+    await act("scan");
+    await fill("manualCode", "012345678905");
+    await value("mock.resolve=null");
+    await click("#lookup");
+    await page.waitForFunction(() => !!mock.resolve);
+    await click("#againScan");
+    await fill("manualCode", "https://www.walmart.com/ip/Whole-Milk/1234567?campaign=test");
+    await click("#lookup");
+    await value('mock.resolve({items:[{upc:"012345678905",title:"Respuesta tardía"}]})');
+    assert.equal(await page.inputValue("#scanName"), "Whole Milk");
+    assert.equal(await page.getAttribute("#shopLink", "href"), "https://www.walmart.com/ip/Whole-Milk/1234567");
+    assert.equal(await value("state.items.length"), 12);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await value("state.large=true;updateAppearance()");
+    assert.ok(await value('document.querySelector(".pop").scrollWidth <= document.querySelector(".pop").clientWidth'));
+    console.log("OK • escaneo en vivo simulado, consulta opcional, etiqueta, varios códigos, respaldo y sin conexión");
     assert.deepEqual(errors, []);
   } catch (err) {
     console.error((await page.locator("body").innerText()).slice(0, 1000));

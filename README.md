@@ -1,6 +1,6 @@
-# Cesta 2.0 para iPhone y iPad
+# Cesta 2.1 para iPhone y iPad
 
-Cesta organiza listas de compras con fotos, precios y presupuestos en el dispositivo. El proyecto combina SwiftUI, WKWebView y recursos web locales. La versión de código es 2.0.0. La [fuente de SideStore](source.json) describe la última compilación publicada y solo se actualiza después de publicar una IPA nueva.
+Cesta organiza listas de compras con fotos, precios y presupuestos en el dispositivo. El proyecto combina SwiftUI, WKWebView y recursos web locales. La versión de código es 2.1.0. La [fuente de SideStore](source.json) describe la última compilación publicada y solo se actualiza después de publicar una IPA nueva.
 
 ## Usar la app
 
@@ -12,9 +12,20 @@ Cesta organiza listas de compras con fotos, precios y presupuestos en el disposi
 - En **Historial**, revisa gastos por mes y tienda, compara precios unitarios y repite compras. Las sugerencias de reposición usan la frecuencia y el día de las compras locales.
 - Para reordenar las secciones, arrastra su icono en Ajustes o usa las flechas. También puedes elegir tema claro, oscuro, de sistema o negro OLED, texto grande, movimiento reducido e iconos Jade, Menta o Violeta.
 
+## Escanear en Estados Unidos
+
+1. En **Comprar**, **Modo supermercado** o el editor, toca **Escanear**. En equipos compatibles con iOS 16 o posterior, elige **Escanear en vivo** y toca el código resaltado. También puedes tomar o elegir una foto, escribir el código o pegar un enlace de producto. Si aparecen varios códigos, selecciona el del envase.
+2. Para identificar un UPC, EAN o GTIN nuevo, usa **Consultar en línea** o activa **Consultar en línea al escanear** en el dispositivo. Cesta consulta el código en [UPCitemdb](https://devs.upcitemdb.com/) y, si faltan datos, en [Open Food Facts](https://world.openfoodfacts.org/data) (datos ODbL, fotos CC BY-SA). Puede descargar la foto de los servidores de imágenes de los proveedores y las tiendas. Tus fotos, listas y ubicación se quedan aquí. Cesta reutiliza resultados durante 15 minutos.
+   - Comprueba la foto, descripción y presentación. La información puede estar en inglés, faltar o pertenecer a un empaque anterior. Usa **Quitar foto** o **Continuar sin foto** si es necesario. En **Editar detalles** puedes corregir la descripción o usar tu propia imagen.
+   - Al guardar, Cesta conserva en el dispositivo una copia de la imagen y la descripción para consultas sin conexión. El respaldo completo incluye ambas. El intercambio de una sola lista excluye fotos y descripciones.
+3. Revisa la tienda de consulta. Cesta reconoce la tienda de la lista y usa Walmart EE. UU. por defecto. La selección en la ficha sirve para consultar y no cambia la tienda de la lista. El buscador abre el sitio de Walmart, Costco, Amazon, Best Buy o Newegg. Para Woot abre una búsqueda en Google limitada a sus ofertas. Se admiten QR con enlaces de producto compatibles y GS1 Digital Link. Un enlace de tienda no siempre contiene un UPC. Cesta solo abre la página al tocar el enlace.
+4. Para capturar el precio local, pulsa **Leer etiqueta**, fotografía de cerca el precio de venta y toca el importe correcto. Comprueba los centavos, la presentación, las promociones y la unidad antes de guardar. El reconocimiento se hace en el dispositivo. También puedes escribir el precio o comprobarlo con el [escáner de Walmart](https://www.walmart.com/cp/check-a-price/8525999) o [Warehouse Tools de Costco](https://www.costco.com/f/-/costco-app).
+5. Los precios web son referencias de la tienda elegida en USD, con fecha de los últimos 30 días. Solo se aplican al pulsar **Usar precio**. Pueden diferir del precio en caja. Las compras anteriores se muestran por separado. Cesta no convierte divisas. Usa listas separadas si compras en distintas monedas.
+6. Pulsa **Agregar a la lista** o **Editar detalles** para revisar la cantidad y la sección. Volver a escanear un artículo que ya está en la lista permite revisarlo sin duplicarlo ni desmarcarlo.
+
 ## Cámara, voz y Atajos
 
-**Escanear** identifica un código de barras en una foto. Registra la primera vez el nombre y los detalles. El catálogo local reutiliza estos datos al volver a escanear. **Ticket** reconoce texto con Vision. Revisa las líneas y los precios antes de añadirlos al carrito, en especial descuentos y productos a granel. Para leer un ticket, cada línea debe terminar con un total de dos decimales.
+**Ticket** reconoce texto con Vision. Revisa las líneas y los precios antes de añadirlos al carrito, en especial descuentos y productos a granel. Para leer un ticket, cada línea debe terminar con un total de dos decimales.
 
 **Dictar** solicita acceso al micrófono y usa reconocimiento local en español de México en equipos compatibles. Revisa el texto y pulsa Añadir. Si el reconocimiento local no está disponible, puedes escribir. En iOS 16 o posterior busca la acción **Añadir a la lista de compras** en Atajos o di «Añadir un producto a Cesta» para abrir la app con el producto.
 

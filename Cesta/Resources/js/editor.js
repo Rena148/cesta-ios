@@ -58,6 +58,7 @@ function openItemSheet(id, defaults = {}) {
   $("fQty").value = draftItem.qty;
   $("fPrice").value = draftItem.price || "";
   $("fNote").value = draftItem.note || "";
+  $("fDescription").value = draftItem.description || "";
   renderItemFormControls();
   $("itemBackdrop").classList.add("open");
   $("itemBackdrop").setAttribute("aria-hidden", "false");
@@ -74,7 +75,9 @@ function openItemSheet(id, defaults = {}) {
         })
         .catch(() => showToast("No se pudo abrir el original"));
   }
-  if (!id) setTimeout(() => $("fName").focus(), 220);
+  if (!id && !defaults.barcode) setTimeout(() => {
+    if (draftItem && !$("popup").classList.contains("open")) $("fName").focus();
+  }, 220);
 }
 
 function updatePhotoSearchLink() {
@@ -714,6 +717,7 @@ $("btnSaveItem").addEventListener("click", () => {
   const priceVal = parseFloat($("fPrice").value);
   draftItem.price = Number.isFinite(priceVal) && priceVal > 0 ? priceVal : "";
   draftItem.note = $("fNote").value.trim();
+  draftItem.description = $("fDescription").value.trim();
   draftItem.priceMode = $("priceMode").value;
   draftItem.barcode = $("barcode").value.trim();
   if (!barcodeOK(draftItem.barcode)) return showToast("Revisa el código de barras");
@@ -728,7 +732,7 @@ $("btnSaveItem").addEventListener("click", () => {
   const duplicate = state.items.find(
     (i) =>
       i.id !== editingItemId &&
-      ((draftItem.barcode && i.barcode === draftItem.barcode) ||
+      (sameCode(draftItem.barcode, i.barcode) ||
         (norm(i.name) === norm(name) &&
           i.unit === draftItem.unit &&
           norm(i.note) === norm(draftItem.note) &&

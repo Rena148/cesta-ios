@@ -229,6 +229,7 @@ function matchesSearch(item) {
   return (
     norm(item.name).includes(q) ||
     norm(item.barcode).includes(q) ||
+    norm(item.description).includes(q) ||
     norm(item.note || "").includes(q) ||
     norm(sec.name).includes(q)
   );
@@ -257,7 +258,7 @@ function renderCardHTML(item, sec, mode, idx = 0) {
             <span class="list-title">${esc(item.name)}</span>
             ${item.urgent && !item.checked ? `<span class="list-dot-urgent" title="Urgente"></span>` : ""}
           </div>
-          <div class="list-sub">${esc(item.note || sec.name)}</div>
+          <div class="list-sub">${esc(item.note || item.description || sec.name)}</div>
         </div>
         <div class="list-right">
           <div class="list-price-qty">
@@ -280,7 +281,7 @@ function renderCardHTML(item, sec, mode, idx = 0) {
       </div>
       <div class="card-body">
         <div class="card-title">${esc(item.name)}</div>
-        ${item.note ? `<div class="card-note">${esc(item.note)}</div>` : ""}
+        ${item.note || item.description ? `<div class="card-note">${esc(item.note || item.description)}</div>` : ""}
         <div class="card-foot">
           <span class="card-sec-tag">${esc(sec.emoji)} ${esc(sec.name)}</span>
           ${priceStr ? `<span class="card-price">${esc(priceStr)}</span>` : ""}

@@ -76,6 +76,8 @@ jobs:
           test ! -d "$APP_PATH/Resources"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/js/shopping.js"
+          test -f "$APP_PATH/js/scanner.js"
+          test -f "$APP_PATH/js/products.js"
           test -f "$APP_PATH/css/cesta.css"
           test -f "$APP_PATH/images/leche.jpg"
           VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP_PATH/Info.plist")
@@ -119,7 +121,7 @@ jobs:
           gh release create "${{ needs.build-ipa.outputs.tag }}" Cesta.ipa \
             --target "${{ github.sha }}" \
             --title "Cesta ${{ needs.build-ipa.outputs.tag }}" \
-            --notes "Compilación automática de Cesta para SideStore/AltStore (listas, presupuesto, historial y lectura local de tickets)." \
+            --notes "Escaneo de productos de EE. UU., fotos y descripciones de catálogo opcionales, referencias web en USD y lectura de etiquetas. Exporta un respaldo desde Ajustes antes de actualizar." \
             --latest
 
       - name: Update SideStore source.json
@@ -152,7 +154,7 @@ jobs:
 
           source = {
               "name": "Cesta",
-              "subtitle": "Lista visual de compras 100% offline",
+              "subtitle": "Listas de compras con escáner",
               "description": "Fuente personal de SideStore/AltStore para instalar y actualizar Cesta en iPhone.",
               "identifier": f"com.{owner.lower()}.cesta.source",
               "sourceURL": source_url,
@@ -163,7 +165,7 @@ jobs:
                       "bundleIdentifier": "com.personal.cesta",
                       "developerName": owner,
                       "subtitle": "Listas, presupuesto e historial",
-                      "localizedDescription": "Organiza compras con fotos, presupuestos, historial, escáner y dictado local. Comparte listas de forma opcional desde Archivos.",
+                      "localizedDescription": "Organiza compras sin conexión. Escanea productos y etiquetas con la cámara o consulta en línea fotos, descripciones y precios de referencia en USD.",
                       "iconURL": icon_url,
                       "tintColor": "5FD0A4",
                       "category": "lifestyle",
@@ -172,7 +174,7 @@ jobs:
                               "version": os.environ["VERSION"],
                               "buildVersion": build_num,
                               "date": rel_date,
-                              "localizedDescription": f"Compilación {tag} lista para SideStore (listas, presupuesto, historial, escáner y guardado local).",
+                              "localizedDescription": f"{tag} · Escáner de EE. UU., fotos y descripciones de catálogo, precios web en USD y lectura de etiquetas.",
                               "downloadURL": download_url,
                               "size": size,
                               "sha256": sha,

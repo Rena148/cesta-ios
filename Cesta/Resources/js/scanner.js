@@ -1,0 +1,351 @@
+"use strict";
+
+const productCache = new Map();
+const retryAt = { upc: 0, food: 0 };
+const usd = (amount) => "$" + Number(amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const scanOpen = (element) => element?.isConnected && $("popup").classList.contains("open");
+const scanButton = (id, title, style = "secondary-btn") =>
+  '<button type="button" class="' + style + '" id="' + id + '">' + title + '</button>';
+
+function scanMenu() {
+  const fromEditor = !!draftItem;
+  popup("Escanear producto", `
+    <div class="scan-stack">
+      <small>EE. UU. · Walmart, Costco y compras en línea</small>
+      ${native ? `
+        ${scanButton("liveScan", "Escanear en vivo", "primary-btn")}
+        <div class="scan-pair">${scanButton("photoScan", "Tomar foto")}${scanButton("fileScan", "Elegir foto")}</div>
+        <small>Enfoca el código de barras del envase o el QR del producto. En vivo, toca el código resaltado.</small>
+      ` : ""}
+      <form id="codeForm">
+        <label for="manualCode">Código o enlace del producto</label>
+        <div class="line">
+          <input class="input" id="manualCode" placeholder="UPC, artículo o URL" autocomplete="off" autocapitalize="off" autocorrect="off" maxlength="2048">
+          <button id="lookup" class="${native ? "secondary-btn" : "primary-btn"}">Buscar</button>
+        </div>
+      </form>
+      <small role="status" id="scanNotice"></small>
+      ${native ? `<div class="scan-consent">
+        <label class="line"><input id="autoProduct" type="checkbox">Consultar en línea al escanear</label>
+        <small>Se consulta el código en UPCitemdb y Open Food Facts y se descarga la foto del catálogo. Tus fotos se quedan aquí.</small>
+      </div>` : ""}
+    </div>`);
+  if (fromEditor) $("manualCode").value = $("barcode").value;
+  const notice = $("scanNotice");
+  const review = (product) => reviewProduct(product, !!$("autoProduct")?.checked);
+  $("codeForm").onsubmit = (e) => {
+    e.preventDefault();
+    const raw = $("manualCode").value.trim();
+    const product = readProduct(raw);
+    if (product) review(product);
+    else if (raw && barcodeOK(raw) && catalog().some((i) => i.barcode === raw)) review({ code: raw });
+    else notice.textContent = "Escribe los números del envase o pega un enlace de producto compatible.";
+  };
+  if (!native) return;
+  try { $("autoProduct").checked = localStorage.getItem("cesta-online-products") === "on"; } catch {}
+  $("autoProduct").onchange = (e) => {
+    try { localStorage.setItem("cesta-online-products", e.target.checked ? "on" : "off"); } catch {}
+  };
+  const detected = (results) => {
+    const unique = new Map();
+    for (const r of Array.isArray(results) ? results : [results]) {
+      const p = typeof r === "string" ? readProduct(r) : readProduct(r?.value, r?.upce);
+      if (p) unique.set(p.code, p);
+    }
+    if (!unique.size) {
+      notice.textContent = "No reconocí un producto. Prueba con el código de barras del envase o escríbelo abajo.";
+      return;
+    }
+    if (unique.size === 1) return review(unique.values().next().value);
+    notice.textContent = "Hay varios códigos. Elige el de tu producto.";
+    for (const p of unique.values()) {
+      const b = document.createElement("button");
+      b.className = "secondary-btn";
+      b.textContent = p.code;
+      b.onclick = () => review(p);
+      notice.append(b);
+    }
+  };
+  $("liveScan").onclick = async () => {
+    const button = $("liveScan");
+    button.disabled = true;
+    try {
+      const result = await rpc("liveScan");
+      if (result && scanOpen(notice)) detected(result);
+    } catch {
+      notice.textContent = "El escáner en vivo requiere un equipo compatible con iOS 16 o posterior y permiso de cámara. Prueba con una foto o escribe el código.";
+    } finally { button.disabled = false; }
+  };
+  $("photoScan").onclick = () => capture("scan", detected);
+  $("fileScan").onclick = () => capture("scan", detected, $("scanGallery"));
+}
+
+async function lookupProduct(code, active, preview, needsPhoto) {
+  const cached = productCache.get(code);
+  if (cached && cached.until > Date.now() && (!needsPhoto || cached.product.photo)) return cached.product;
+  let error = "", result;
+  for (const provider of ["upc", "food"]) {
+    if (!active()) return;
+    if (retryAt[provider] > Date.now()) {
+      error = "Límite de consultas alcanzado. Intenta más tarde.";
+      continue;
+    }
+    try {
+      const data = await rpc("product", { provider, code });
+      if (data?.limited) {
+        retryAt[provider] = Date.now() + 5 * 60000;
+        error = "Límite de consultas alcanzado. Intenta más tarde.";
+        continue;
+      }
+      const product = productData(code, data, provider);
+      if (product) {
+        if (!active()) return;
+        if (!result) result = product;
+        else if (!result.description && product.description) {
+          result.description = product.description;
+          result.source += " · " + product.source;
+        }
+        preview(result);
+        if (needsPhoto && !result.photo) {
+          for (const url of product.images) {
+            if (!active()) return;
+            const photo = await rpc("productPhoto", { url }).catch(() => null);
+            if (typeof photo === "string" && /^data:image\/jpeg;base64,[a-z0-9+/]+=*$/i.test(photo)) {
+              result.photo = photo;
+              result.photoSource = provider === "food" ? "Open Food Facts · CC BY-SA" : "UPCitemdb";
+              break;
+            }
+          }
+        }
+        if ((!needsPhoto || result.photo) && result.description) break;
+      }
+    } catch { error ||= "Sin respuesta del catálogo. Revisa tu conexión."; }
+  }
+  if (!result) throw Error(error || "Sin coincidencias en los catálogos.");
+  if (!active()) return;
+  productCache.set(code, { product: result, until: Date.now() + 15 * 60000 });
+  if (productCache.size > 30) productCache.delete(productCache.keys().next().value);
+  return result;
+}
+
+function reviewProduct(product, auto) {
+  const { code } = product;
+  const editor = draftItem;
+  const linked = catalog().find((i) => sameCode(code, i.barcode));
+  const local = linked || state.history.flatMap((h) => h.items).find((i) => sameCode(code, i.barcode));
+  const existing = !editor && state.items.includes(linked) ? linked : null;
+  const item = editor || existing;
+  const current = editor ? $("fName").value : "";
+  const name = current || local?.name || product.hint || "";
+  const ownPhoto = item?.photoType === "custom" ? item : local?.photoType === "custom" ? local : null;
+  const savedDescription = editor ? $("fDescription").value : local?.description || "";
+  const price = editor ? $("fPrice").value : existing?.price || "";
+  const mode = editor ? $("priceMode").value : existing?.priceMode;
+  const unit = item?.unit || local?.unit || "pza";
+  const history = prices(state.history, { barcode: code, name, unit });
+  const lookup = native && gtin(code);
+  const defaultStore = product.store || storeUS(currentList().store || currentList().name);
+  const action = editor ? "Usar en el editor" : existing?.inList ? "Guardar cambios" : "Agregar a la lista";
+  popup("Producto", `
+    <div class="scan-stack">
+      <div class="scan-id">${esc(code)} · EE. UU.</div>
+      <input class="input" aria-label="Nombre del producto" id="scanName" maxlength="120" placeholder="Nombre del producto" value="${esc(name)}">
+      <div id="scanPreview">
+        <img id="scanPhoto" alt="Foto del producto" hidden>
+        <div>
+          <p id="scanDescription"></p>
+          <small id="photoStatus" aria-live="polite"></small>
+          <button type="button" id="skipPhoto" class="text-action" hidden>Continuar sin foto</button>
+        </div>
+      </div>
+      <div class="scan-source">
+        <small id="productStatus" role="status">${local ? "Guardado en Cesta" : product.hint ? "Nombre sugerido por el enlace" :
+          lookup ? "Busca el nombre y las ofertas por código." : gtin(code) ? "Consulta automática disponible en iOS." :
+          /^\d{12,14}$/.test(code) ? "Verifica los dígitos. El código no pasa la validación GTIN." : "Código de tienda · Verifica el artículo en su sitio."}</small>
+        ${lookup ? scanButton("getProduct", "Consultar en línea", "text-action") : ""}
+      </div>
+      <div class="scan-shop">
+        <div class="line">
+          <select id="scanStore" class="input" aria-label="Tienda de consulta">${Object.entries(storesUS).map(([id, s]) =>
+            `<option value="${id}">${s.name}</option>`).join("")}</select>
+          <a class="secondary-btn" id="shopLink" rel="noreferrer"></a>
+        </div>
+        <small id="storeHelp"></small>
+        <div class="scan-offer" id="webPrice"></div>
+      </div>
+      <div>
+        <label for="scanPrice" id="scanPriceLabel"></label>
+        <div class="line">
+          <input class="input" id="scanPrice" type="number" inputmode="decimal" min="0.01" max="999999999" step="0.01" placeholder="Sin precio" value="${esc(price)}">
+          ${native ? scanButton("shelf", "Leer etiqueta") : ""}
+        </div>
+        <small id="shelfOptions" role="status">${price ? "Precio guardado · Confirma el importe." : ""}</small>
+      </div>
+      ${history.length ? `<details><summary>Últimas compras por ${esc(unit)}</summary>
+        ${history.map((p) => row(label(esc(p.store), dateLabel(p.date)), "<b>" + cash(p.price) + "</b>")).join("")}</details>` : ""}
+      ${scanButton("useScan", action, "primary-btn")}
+      <div class="line">${scanButton("againScan", "Otro código", "text-action")}
+        ${editor ? "" : scanButton("scanDetails", "Editar detalles", "text-action")}</div>
+    </div>`);
+  haptic();
+  const field = $("scanName"), amount = $("scanPrice"), shop = $("scanStore"), status = $("productStatus");
+  shop.value = defaultStore;
+  let remote, edited = false, priceTouched = false, priceMode = mode || "unit";
+  const description = $("scanDescription"), photo = $("scanPhoto"), photoStatus = $("photoStatus");
+  const skip = $("skipPhoto");
+  let stopped = false, pending = false;
+  description.textContent = savedDescription;
+  $("scanPreview").classList.toggle("visible", !!savedDescription || !!ownPhoto);
+  if (ownPhoto && getItemPhotoSrc(ownPhoto)) {
+    photo.src = getItemPhotoSrc(ownPhoto);
+    photo.hidden = false;
+    photoStatus.textContent = "Foto guardada";
+  }
+  function busy(value) {
+    pending = value;
+    $("useScan").disabled = value;
+    if ($("scanDetails")) $("scanDetails").disabled = value;
+    skip.hidden = !value && !remote?.photo;
+  }
+  skip.onclick = () => {
+    stopped = true;
+    photo.hidden = true;
+    photoStatus.textContent = "";
+    $("scanPreview").classList.toggle("visible", !!description.textContent);
+    busy(false);
+    skip.hidden = true;
+  };
+  function priceLabel() {
+    const label = priceMode === "total" ? "Total del producto" : "Precio por " + unit;
+    $("scanPriceLabel").textContent = label + (price && !priceTouched ? " ($)" : " (USD)");
+  }
+  priceLabel();
+  amount.oninput = () => {
+    priceTouched = true;
+    priceLabel();
+    $("shelfOptions").textContent = "";
+  };
+  function choosePrice(value, description) {
+    priceMode = "unit";
+    amount.value = value.toFixed(2);
+    amount.oninput();
+    $("shelfOptions").textContent = description;
+  }
+  function updateShop() {
+    const id = shop.value, store = storesUS[id], a = $("shopLink");
+    const direct = product.store === id && product.url;
+    const query = remote?.name || product.hint || field.value.trim() || code;
+    a.href = direct || store.search + encodeURIComponent(query);
+    a.textContent = direct ? "Ver artículo ↗" : id === "woot" ? "Google ↗" : "Buscar ↗";
+    $("storeHelp").textContent = id === "walmart" ? "Para el precio de tu sucursal, usa el escáner de la app de Walmart o lee la etiqueta." :
+      id === "costco" ? "Verifica el precio de tu almacén en Warehouse Tools de la app de Costco o lee la etiqueta." :
+      id === "woot" && !direct ? "Busca ofertas de Woot en Google." : "Confirma el modelo, el vendedor y el precio en la tienda.";
+    const offer = remote && recentOffer(remote.offers, id);
+    const area = $("webPrice");
+    area.replaceChildren();
+    if (offer) {
+      area.innerHTML = row(label(usd(offer.price) + " USD", "Web · " + dateLabel(offer.updated_t * 1000)), scanButton("useOffer", "Usar precio")) +
+        "<small>Referencia de UPCitemdb. El precio en tienda puede variar.</small>";
+      $("useOffer").onclick = () => choosePrice(offer.price, "Referencia web de " + store.name + " · Confirma el importe.");
+    } else if (remote) area.innerHTML = "<small>Sin precio web reciente en " + store.name + ".</small>";
+  }
+  shop.onchange = updateShop;
+  field.oninput = () => { edited = true; updateShop(); };
+  updateShop();
+  if (lookup) {
+    const button = $("getProduct");
+    function showProduct(data) {
+      remote = data;
+      $("scanPreview").classList.add("visible");
+      if (!edited && !field.value.trim()) field.value = remote.name;
+      const fullTitle = field.value !== remote.name || remote.name.length > 32;
+      description.textContent = savedDescription || remote.description;
+      status.textContent = [fullTitle && remote.name, remote.info !== description.textContent && remote.info, remote.source].filter(Boolean).join(" · ");
+      button.remove();
+      updateShop();
+    }
+    button.onclick = async () => {
+      button.disabled = true;
+      status.textContent = "Consultando el código…";
+      const active = () => scanOpen(status) && !stopped;
+      try {
+        const result = await lookupProduct(code, active, (data) => {
+          showProduct(data);
+          if (!ownPhoto) {
+            busy(true);
+            photoStatus.textContent = "Buscando foto del empaque…";
+          }
+        }, !ownPhoto);
+        if (!result || !active()) return;
+        showProduct(result);
+        busy(false);
+        skip.hidden = !!ownPhoto || !result.photo;
+        if (!ownPhoto && result.photo) {
+          photo.src = result.photo;
+          photo.hidden = false;
+          photoStatus.textContent = "Foto de " + result.photoSource;
+          skip.textContent = "Quitar foto";
+        } else if (!ownPhoto) photoStatus.textContent = "Sin foto disponible. Puedes añadir una en el editor.";
+      } catch (err) {
+        if (!active()) return;
+        busy(false);
+        status.textContent = err.message + " Puedes escribir los datos.";
+        button.disabled = false;
+        button.textContent = "Reintentar";
+      }
+    };
+    if (auto) button.click();
+  }
+  if (native) $("shelf").onclick = () => capture("shelf", (text) => {
+    const options = $("shelfOptions"), values = shelfPrices(text);
+    options.textContent = values.length ? "Toca el precio de venta. Revisa la cantidad y los descuentos." :
+      "No se leyó el precio. Acerca la cámara o escríbelo.";
+    for (const n of values) {
+      const b = document.createElement("button");
+      b.className = "secondary-btn";
+      b.textContent = usd(n / 100);
+      b.onclick = () => choosePrice(n / 100, "Etiqueta · Confirma el precio por " + unit + ".");
+      options.append(b);
+    }
+  });
+  $("againScan").onclick = scanMenu;
+  function apply(quick) {
+    if (pending) return;
+    if (quick && !editor && !field.value.trim()) {
+      field.focus();
+      return showToast("Escribe el nombre del producto");
+    }
+    if (!amount.checkValidity()) return showToast("Revisa el precio");
+    closeModal("popup");
+    if (!editor) {
+      openItemSheet(existing?.id || null, { barcode: code, sectionId: local?.sectionId });
+      draftItem.inList = true;
+      draftItem.later = false;
+      if (!existing && local) {
+        draftItem.unit = unit;
+        draftItem.note = $("fNote").value = local.note || "";
+        renderItemFormControls();
+      }
+      if (existing && !existing.inList) $("btnSaveItem").textContent = "Agregar a la lista";
+    }
+    $("barcode").value = code;
+    $("fDescription").value = description.textContent;
+    if (ownPhoto && ownPhoto !== draftItem && draftItem.photoType !== "custom") {
+      for (const key of ["photoType", "photoRef", "origPhotoRef", "photoFit", "bgCutout", "hasAlpha"])
+        draftItem[key] = ownPhoto[key];
+    } else if (!stopped && remote?.photo && !ownPhoto && draftItem.photoType !== "custom") {
+      const key = uid("catalog");
+      customPhotos.set(key, remote.photo);
+      Object.assign(draftItem, { photoType: "custom", photoRef: key, origPhotoRef: null,
+        photoFit: "cover", bgCutout: false, hasAlpha: false });
+    }
+    $("fName").value = field.value.trim();
+    $("fPrice").value = amount.value;
+    $("priceMode").value = priceMode;
+    $("fName").dispatchEvent(new Event("input"));
+    if (draftItem.photoType === "custom") renderItemFormControls();
+    if (quick && !editor) $("btnSaveItem").click();
+  }
+  $("useScan").onclick = () => apply(true);
+  if (!editor) $("scanDetails").onclick = () => apply(false);
+}

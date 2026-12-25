@@ -76,6 +76,7 @@ function uniqueRows(rows) {
   );
 }
 function validateProduct(i) {
+  requireValid(typeof (i.description ?? "") === "string" && (i.description || "").length <= 500);
   requireValid(
     textOK(i.name) && Number.isFinite(i.qty) && i.qty > 0 && i.qty <= 1e6 && UNITS.includes(i.unit),
   );
@@ -195,7 +196,7 @@ function prices(history, item) {
       (i) =>
         i.price &&
         i.unit === item.unit &&
-        (item.barcode && i.barcode ? item.barcode === i.barcode : norm(i.name) === norm(item.name)),
+        (item.barcode && i.barcode ? sameCode(item.barcode, i.barcode) : norm(i.name) === norm(item.name)),
     );
     if (match && !result.has(norm(h.store)))
       result.set(norm(h.store), {

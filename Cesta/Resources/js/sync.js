@@ -152,6 +152,7 @@ async function syncList(l) {
       const local = existing.get(i.id);
       if (local && norm(local.name) === norm(i.name))
         Object.assign(i, {
+          description: local.description || "",
           photoType: local.photoType,
           photoRef: local.photoRef,
           origPhotoRef: local.origPhotoRef,

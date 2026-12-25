@@ -2,16 +2,19 @@ import AVFoundation
 import Speech
 import UIKit
 import Vision
+import VisionKit
 
 enum Capture {
-    static func recognize(_ message: JSONObject) throws -> String {
+    static func recognize(_ message: JSONObject) throws -> Any {
         guard let encoded = message["image"] as? String, let data = Data(base64Encoded: encoded) else { throw CestaError.invalid }
         let handler = VNImageRequestHandler(data: data, options: [:])
         if message["op"] as? String == "scan" {
             let request = VNDetectBarcodesRequest()
             try handler.perform([request])
-            guard let code = request.results?.first?.payloadStringValue else { throw CestaError.unavailable }
-            return code
+            return (request.results ?? []).compactMap { result -> JSONObject? in
+                guard let code = result.payloadStringValue else { return nil }
+                return ["value": code, "upce": result.symbology == .upce]
+            }
         }
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
@@ -36,6 +39,70 @@ enum Capture {
 }
 
 typealias BridgeReply = (Any?, String?) -> Void
+
+@available(iOS 16.0, *)
+final class ProductScanner: UINavigationController, DataScannerViewControllerDelegate {
+    private let scanner = DataScannerViewController(
+        recognizedDataTypes: [.barcode()],
+        recognizesMultipleItems: true,
+        isHighlightingEnabled: true
+    )
+    private var completion: BridgeReply?
+
+    static func present(from presenter: UIViewController, reply: @escaping BridgeReply) {
+        guard DataScannerViewController.isSupported else {
+            reply(nil, "Usa una foto o escribe el código")
+            return
+        }
+        if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                DispatchQueue.main.async {
+                    if granted { ProductScanner.present(from: presenter, reply: reply) }
+                    else { reply(nil, "Permiso de cámara denegado") }
+                }
+            }
+            return
+        }
+        guard DataScannerViewController.isAvailable, presenter.viewIfLoaded?.window != nil,
+              presenter.presentedViewController == nil else {
+            reply(nil, "Cámara no disponible")
+            return
+        }
+        let controller = ProductScanner()
+        controller.completion = reply
+        controller.modalPresentationStyle = .fullScreen
+        let reader = controller.scanner
+        reader.delegate = controller
+        reader.navigationItem.title = "Toca el código resaltado"
+        reader.navigationItem.leftBarButtonItem = UIBarButtonItem(
+            barButtonSystemItem: .cancel, target: controller, action: #selector(ProductScanner.cancelScan)
+        )
+        controller.setViewControllers([reader], animated: false)
+        presenter.present(controller, animated: true) {
+            do { try reader.startScanning() }
+            catch { controller.finish(error: "Cámara no disponible") }
+        }
+    }
+
+    func dataScanner(_ dataScanner: DataScannerViewController, didTapOn item: RecognizedItem) {
+        guard case .barcode(let barcode) = item, let code = barcode.payloadStringValue else { return }
+        finish(["value": code, "upce": barcode.observation.symbology == .upce])
+    }
+
+    func dataScanner(_ dataScanner: DataScannerViewController,
+                     becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
+        finish(error: "Cámara no disponible")
+    }
+
+    @objc private func cancelScan() { finish() }
+
+    private func finish(_ result: JSONObject? = nil, error: String? = nil) {
+        guard let reply = completion else { return }
+        completion = nil
+        scanner.stopScanning()
+        dismiss(animated: true) { reply(result, error) }
+    }
+}
 
 final class Dictation {
     private var task: SFSpeechRecognitionTask?

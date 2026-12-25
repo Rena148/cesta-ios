@@ -35,7 +35,7 @@
   <key>NSSpeechRecognitionUsageDescription</key>
   <string>Cesta reconoce en el dispositivo el nombre y la cantidad que dictas.</string>
   <key>NSCameraUsageDescription</key>
-	<string>Cesta usa la cámara para tomar fotos de tus productos y guardarlas sin internet.</string>
+	<string>Cesta usa la cámara para escanear productos, etiquetas y tickets y tomar fotos. Las imágenes se procesan en el dispositivo.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Cesta accede a tu galería para elegir fotos de tus productos.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

@@ -113,6 +113,16 @@ struct CestaWebView: UIViewRepresentable {
                 })
             case "shortcut":
                 reply(ShortcutQueue.take(), nil)
+            case "liveScan":
+                guard #available(iOS 16.0, *), let vc = presenter else {
+                    reply(nil, "Usa una foto o escribe el código")
+                    return
+                }
+                ProductScanner.present(from: vc, reply: reply)
+            case "product":
+                ProductLookup.lookup(args, reply: reply)
+            case "productPhoto":
+                ProductLookup.photo(args, reply: reply)
             case "dictate":
                 guard let vc = presenter else { reply(nil, "Sin ventana"); return }
                 dictation.start(from: vc, reply: reply)
@@ -129,7 +139,7 @@ struct CestaWebView: UIViewRepresentable {
                     case "load": return try self.store.load(previous: args["previous"] as? Bool == true)
                     case "save": try self.store.save(args); return true
                     case "photo": return try self.store.photo(args["key"] as? String ?? "")
-                    case "scan", "receipt": return try Capture.recognize(args)
+                    case "scan", "receipt", "shelf": return try Capture.recognize(args)
                     case "readShared", "writeShared", "unlink": return try SharedFiles.access(args)
                     case "export":
                         guard let name = args["filename"] as? String, let content = args["content"] as? String,

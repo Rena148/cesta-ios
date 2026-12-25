@@ -144,7 +144,8 @@ function listHeader() {
   const l = currentList(),
     t = totals(l);
   if (market)
-    return `<small>Desliza a la derecha para marcar o a la izquierda para posponer.</small>${l.items.some((i) => i.later) ? actions("resume", "Ver pospuestos", "text-action") : ""}`;
+    return row(actions("scan", "Escanear"), "<small>Desliza a la derecha para marcar o a la izquierda para posponer.</small>") +
+      (l.items.some((i) => i.later) ? actions("resume", "Ver pospuestos", "text-action") : "");
   return `<details class="balance"><summary>${cash(t.cart)} en carrito ${l.budget ? " / " + cash(l.budget) : ""}${t.missing ? ` · ${t.missing} sin precio` : ""}</summary>${budgetHTML(l)}</details>
     <div class="line">${actions("market", "Modo supermercado")}${t.checked ? actions("checkout", "Finalizar compra", "primary-btn") : actions("editList", "Editar lista", "text-action")}</div>`;
 }
@@ -475,37 +476,8 @@ function bindGestures(container) {
     );
   }
 }
-function scanCode(value) {
-  const code = value.trim();
-  if (!code || !barcodeOK(code)) return showToast("Código no reconocido");
-  if ($("itemBackdrop").classList.contains("open")) {
-    $("barcode").value = code;
-    showPrices();
-    return;
-  }
-  const match = catalog().find((i) => i.barcode === code);
-  if (!match) return openItemSheet(null, { barcode: code });
-  const item = activate(match);
-  scheduleSave();
-  renderAll();
-  showToast(item.name + " en la lista", "Editar", () => openItemSheet(item.id));
-}
-function capture(op) {
-  const input = $("visionInput");
-  if (!native) {
-    if (op === "scan") {
-      popup(
-        "Código de barras",
-        '<input class="input" id="manualCode" placeholder="Escribe el código"><button class="primary-btn" id="lookup">Buscar</button>',
-      );
-      $("lookup").onclick = () => {
-        const code = $("manualCode").value;
-        closeModal("popup");
-        scanCode(code);
-      };
-    } else receiptReview("");
-    return;
-  }
+function capture(op, onResult, input = $("visionInput")) {
+  const owner = $("popup").firstElementChild.firstElementChild;
   input.onchange = async () => {
     const f = input.files[0];
     if (!f) return;
@@ -518,8 +490,8 @@ function capture(op) {
       c.height = img.height * scale;
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       const result = await rpc(op, { image: c.toDataURL("image/jpeg", 0.92).split(",")[1] });
-      if (op === "scan") scanCode(result);
-      else receiptReview(result);
+      if (owner === $("popup").firstElementChild.firstElementChild &&
+          (op === "receipt" || $("popup").classList.contains("open"))) onResult(result);
     } catch {
       showToast("No se pudo leer. Prueba con más luz.");
     }
@@ -560,7 +532,7 @@ function receiptReview(text) {
     checkout();
   };
 }
-$("readCode").onclick = () => capture("scan");
+$("readCode").onclick = () => scanMenu();
 async function dictate() {
   if (!native) {
     $("quickAddInput").focus();
@@ -607,8 +579,8 @@ const handlers = {
     scheduleSave();
     renderAll();
   },
-  scan: () => capture("scan"),
-  receipt: () => capture("receipt"),
+  scan: () => scanMenu(),
+  receipt: () => native ? capture("receipt", receiptReview) : receiptReview(""),
   voice: dictate,
   icon: () => rpc("icon").catch(() => showToast("Icono no disponible en esta instalación")),
   recover: recoverPrevious,
@@ -646,7 +618,7 @@ function comparePrices() {
   for (const visit of state.history)
     for (const i of visit.items) {
       if (!i.price) continue;
-      const key = (i.barcode || norm(i.name)) + "-" + i.unit;
+      const key = (gtin(i.barcode) || i.barcode || norm(i.name)) + "-" + i.unit;
       if (!unique.has(key)) unique.set(key, i);
     }
   popup(

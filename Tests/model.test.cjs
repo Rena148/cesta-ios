@@ -1,7 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const code = ["catalog", "model"]
+const code = ["catalog", "model", "products"]
   .map((k) => fs.readFileSync("Cesta/Resources/js/" + k + ".js", "utf8"))
   .join("\n");
 const {
@@ -15,9 +15,10 @@ const {
   suggest,
   receiptLines,
   photoIDs,
+  gtin, sameCode, readProduct, productData, recentOffer, shelfPrices, storeUS,
 } = Function(
   code +
-    "\nreturn {parseQuantity,upgrade,defaultState,listOf,totals,purchase,prices,suggest,receiptLines,photoIDs}",
+    "\nreturn {parseQuantity,upgrade,defaultState,listOf,totals,purchase,prices,suggest,receiptLines,photoIDs,gtin,sameCode,readProduct,productData,recentOffer,shelfPrices,storeUS}",
 )();
 for (const [raw, qty, unit, text] of [
   ["3 limones", 3, "pza", "limones"],
@@ -95,4 +96,80 @@ test("ticket con coma, miles, total e impuestos", () => {
     { text: "Leche", amount: 28.5 },
     { text: "Café", amount: 1234.56 },
   ]);
+});
+test("UPC-A, UPC-E, EAN y GS1 coinciden sin confundir presentaciones", () => {
+  const code = "049000042566";
+  for (const id of ["0 49000 04256 6", "0049000042566", "00049000042566", "(01)00049000042566(10)123",
+    "https://id.gs1.org/01/00049000042566/21/42?source=promo", "010004900004256617261231"])
+    assert.deepEqual(readProduct(id), { code });
+  assert.equal(sameCode(code, "0049000042566"), true);
+  assert.equal(sameCode(code, "10049000042563"), false);
+  assert.equal(gtin("049000042567"), "");
+  assert.equal(gtin("000000000000"), "");
+  assert.equal(gtin("5449000000996"), "5449000000996");
+  assert.equal(readProduct("04252614", true).code, "042100005264");
+  assert.equal(readProduct("12345670").code, "12345670");
+  assert.equal(readProduct("1234567").code, "1234567");
+  assert.equal(readProduct("https://id.gs1.org/01/00049000042567"), null);
+});
+test("solo enlaces de producto de EE. UU. y sin parámetros de seguimiento", () => {
+  for (const [link, store] of [
+    ["www.walmart.com/ip/Granola/123456", "walmart"],
+    ["www.costco.com/coffee.product.100123456.html", "costco"],
+    ["www.costco.com/p/-/kirkland-water/4201023333", "costco"],
+    ["www.amazon.com/example/dp/B000123456/ref=abc", "amazon"],
+    ["www.bestbuy.com/site/computer/1234567.p", "bestbuy"],
+    ["www.bestbuy.com/product/computer/JJGCQLKCJZ", "bestbuy"],
+    ["www.newegg.com/p/N82E16812345", "newegg"],
+    ["electronics.woot.com/offers/100-sport-modes-smart-watch-1-gb-storage-0", "woot"],
+    ["www.woot.com/offers/extra-long-product-name-red-blue-white-special-collection-2", "woot"],
+  ]) {
+    const p = readProduct("https://" + link + "?ref=foo#tag");
+    assert.equal(p.store, store);
+    assert.ok(p.code.length <= 48);
+    assert.doesNotMatch(p.url, /[?#]|ref=/);
+  }
+  assert.equal(storeUS("Best Buy El Paso"), "bestbuy");
+  assert.equal(storeUS("Costco #45"), "costco");
+  assert.equal(storeUS("Supermercado"), "walmart");
+  for (const bad of ["https://walmart.com.other.org/ip/12345", "https://me@walmart.com/ip/12345",
+    "javascript:alert(1)", "http://walmart.com/ip/12345", "https://walmart.com/login", "WIFI:S:42;"])
+    assert.equal(readProduct(bad), null);
+});
+test("consulta por identificador exacto, con respaldo de Open Food Facts", () => {
+  const code = "049000042566";
+  const other = { title: "Otro producto", upc: "036000291452" };
+  assert.equal(productData(code, { items: [other] }, "upc"), null);
+  const p = productData(code, { items: [other, { title: "Soda", ean: "0049000042566" }] }, "upc");
+  assert.equal(p.name, "Soda");
+  const conflicting = { title: "Soda, 12 Fl. Oz.", brand: "Sample", size: "1.7oz.", model: "0004900004256", upc: code };
+  assert.equal(productData(code, { items: [conflicting] }, "upc").info, "Sample");
+  assert.equal(productData(code, { product: { code, product_name: "Agua", quantity: "1 L" } }, "food").info, "1 L");
+});
+test("precio web en dólares de la tienda elegida, reciente y disponible", () => {
+  const now = 1800000000000;
+  const offer = { domain: "walmart.com", price: 5.49, currency: "", updated_t: now/1000 - 60 };
+  const invalid = [{ domain: "costco.com" }, { price: 0 }, { price: "1" }, { currency: "MXN" },
+    { condition: "Used" }, { availability: "Out of Stock" }, { updated_t: null },
+    { updated_t: now/1000 + 1 }, { updated_t: now/1000 - 31 * 86400 }].map((x) => ({ ...offer, ...x }));
+  assert.equal(recentOffer(invalid, "walmart", now), undefined);
+  assert.equal(recentOffer([...invalid, offer], "walmart", now), offer);
+});
+test("fotos de catálogo y descripción sin etiquetas ni HTML activo", () => {
+  const code = "049000042566", image = "https://i5.walmartimages.com/a.jpg";
+  const item = { title: "Soda", upc: code, description: "<b>Great</b> &amp; cold", images: [null, "file:///x", image, image] };
+  const result = productData(code, {items: [item]}, "upc");
+  assert.equal(result.description, "Great & cold");
+  assert.deepEqual(result.images, [image]);
+  const food = productData(code, {product: {code, product_name: "Soda", generic_name_en: "Drink", image_front_url: image}}, "food");
+  assert.equal(food.description, "Drink");
+  assert.deepEqual(food.images, [image]);
+  const s = upgrade(defaultState());
+  s.items[0].description = "a".repeat(501);
+  assert.throws(() => upgrade(JSON.parse(JSON.stringify(s))));
+});
+test("etiquetas con centavos en alto, miles, ofertas y UPC", () => {
+  assert.deepEqual(shelfPrices("049000042566\n$3 98\n$3.98 42¢ $1,234.95 5.99"), [398, 42, 123495, 599]);
+  assert.deepEqual(shelfPrices("12 OZ 1234567\n$4\n56"), [456]);
+  assert.deepEqual(shelfPrices("000198 12 PACK 3 FOR 5"), []);
 });

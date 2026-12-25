@@ -1,9 +1,58 @@
 import XCTest
+import CoreImage
 import UIKit
 import WebKit
 @testable import Cesta
 
 final class CestaTests: XCTestCase {
+    func testCatalogImage() throws {
+        XCTAssertNotNil(ProductLookup.photoURL("https://i5.walmartimages.com/photo.jpeg"))
+        XCTAssertNotNil(ProductLookup.photoURL("https://images.openfoodfacts.org/images/product.jpg"))
+        for address in ["http://i5.walmartimages.com/p", "https://i5.walmartimages.com.example.com/",
+                        "https://localhost/", "file:///tmp/test", "https://user@i5.walmartimages.com/p"] {
+            XCTAssertNil(ProductLookup.photoURL(address))
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data("invalid".utf8).write(to: url)
+        XCTAssertNil(ProductLookup.thumbnail(url))
+        let data = UIGraphicsImageRenderer(size: CGSize(width: 80, height: 140)).pngData { ctx in
+            UIColor.systemMint.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 80, height: 140))
+        }
+        try data.write(to: url)
+        let preview = try XCTUnwrap(ProductLookup.thumbnail(url))
+        XCTAssertTrue(preview.hasPrefix("data:image/jpeg;base64,"))
+    }
+
+    func testReadProductQRFromPhoto() throws {
+        let link = "https://www.walmart.com/ip/12345678"
+        let generator = try XCTUnwrap(CIFilter(name: "CIQRCodeGenerator"))
+        generator.setValue(Data(link.utf8), forKey: "inputMessage")
+        let matrix = try XCTUnwrap(generator.outputImage)
+        let image = matrix.transformed(by: CGAffineTransform(scaleX: 12, y: 12))
+        let frame = image.extent.insetBy(dx: -64, dy: -64)
+        let padded = image.composited(over: CIImage(color: .white).cropped(to: frame))
+        let context = CIContext()
+        let cgImage = try XCTUnwrap(context.createCGImage(padded, from: frame))
+        let data = try XCTUnwrap(UIImage(cgImage: cgImage).pngData())
+        let result = try Capture.recognize(["op": "scan", "image": data.base64EncodedString()])
+        let codes = try XCTUnwrap(result as? [JSONObject])
+        XCTAssertTrue(codes.contains { $0["value"] as? String == link })
+    }
+
+    func testProductEndpoints() throws {
+        let upc = try XCTUnwrap(ProductLookup.endpoint("upc", code: "049000042566"))
+        XCTAssertEqual(upc.host, "api.upcitemdb.com")
+        XCTAssertEqual(upc.query, "upc=049000042566")
+        let food = try XCTUnwrap(ProductLookup.endpoint("food", code: "049000042566"))
+        XCTAssertEqual(food.host, "world.openfoodfacts.org")
+        XCTAssertNil(ProductLookup.endpoint("unknown", code: "049000042566"))
+        XCTAssertNil(ProductLookup.endpoint("upc", code: "0490000425&6"))
+        XCTAssertNil(ProductLookup.endpoint("food", code: "1234567"))
+        XCTAssertNil(ProductLookup.endpoint("upc", code: "https://example.org"))
+    }
+
     func testCommitRecoveryAndMissingPhoto() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

@@ -265,6 +265,108 @@ summary {
 #popup {
   z-index: 65;
 }
+.scan-stack, .scan-shop, .scan-consent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.scan-stack small:empty, .scan-offer:empty {
+  display: none;
+}
+.scan-stack :is(button, a) {
+  min-height: 44px;
+  height: auto;
+  text-align: center;
+  text-decoration: none;
+}
+.scan-stack .line :is(button, a) {
+  flex-shrink: 0;
+  max-width: 50%;
+}
+.scan-stack label {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.scan-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.scan-id, .scan-offer strong {
+  color: var(--accent);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.scan-id {
+  font-size: 13px;
+  letter-spacing: .04em;
+}
+.scan-shop, .scan-consent {
+  gap: 8px;
+  padding: 12px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-ring);
+  border-radius: 18px;
+}
+.scan-consent label {
+  display: flex;
+  justify-content: flex-start;
+  margin: 0;
+}
+.scan-consent input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+#scanName, #scanPrice {
+  font-weight: 650;
+}
+#fDescription {
+  height: 90px;
+  padding: 10px 13px;
+  resize: vertical;
+}
+#scanPreview {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+#scanPreview [hidden],
+#scanPreview:not(.visible) {
+  display: none;
+}
+#scanPhoto {
+  border-radius: 14px;
+  width: 31%;
+  max-width: 115px;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: white;
+}
+#scanDescription {
+  font-size: 14px;
+  color: var(--text);
+  max-height: 7em;
+  overflow-y: auto;
+}
+#photoStatus:not(:empty) {
+  margin-top: 4px;
+}
+#skipPhoto {
+  padding-left: 0;
+}
+.scan-stack button:disabled {
+  opacity: .55;
+}
+#shelfOptions, .scan-offer:not(:empty) {
+  padding-top: 8px;
+}
+#scanNotice button, #shelfOptions button {
+  margin: 6px 6px 0 0;
+}
 .toast {
   z-index: 80;
 }
