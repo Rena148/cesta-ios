@@ -1,6 +1,6 @@
 {
   "name": "Cesta",
-  "subtitle": "Lista visual de compras 100% offline",
+  "subtitle": "Listas de compras con escáner",
   "description": "Fuente personal de SideStore/AltStore para instalar y actualizar Cesta en iPhone.",
   "identifier": "com.rena148.cesta.source",
   "sourceURL": "https://raw.githubusercontent.com/Rena148/cesta-ios/main/source.json",
@@ -11,19 +11,19 @@
       "bundleIdentifier": "com.personal.cesta",
       "developerName": "Rena148",
       "subtitle": "Listas, presupuesto e historial",
-      "localizedDescription": "Organiza compras con fotos, presupuestos, historial, escáner y dictado local. Comparte listas de forma opcional desde Archivos.",
+      "localizedDescription": "Organiza compras sin conexión. Escanea productos y etiquetas con la cámara o consulta en línea fotos, descripciones y precios de referencia en USD.",
       "iconURL": "https://raw.githubusercontent.com/Rena148/cesta-ios/main/Cesta/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
       "tintColor": "5FD0A4",
       "category": "lifestyle",
       "versions": [
         {
-          "version": "2.0.0",
-          "buildVersion": "5",
-          "date": "2026-12-23T06:33:23Z",
-          "localizedDescription": "Compilación v2.0.0-build.5 lista para SideStore (listas, presupuesto, historial, escáner y guardado local).",
-          "downloadURL": "https://github.com/Rena148/cesta-ios/releases/download/v2.0.0-build.5/Cesta.ipa",
-          "size": 8777163,
-          "sha256": "2e16eb9788eac80348d2d86496ea648ffbd202d9de8807178a88a65796ce5688",
+          "version": "2.1.0",
+          "buildVersion": "7",
+          "date": "2026-12-25T05:17:56Z",
+          "localizedDescription": "v2.1.0-build.7 · Escáner de EE. UU., fotos y descripciones de catálogo, precios web en USD y lectura de etiquetas.",
+          "downloadURL": "https://github.com/Rena148/cesta-ios/releases/download/v2.1.0-build.7/Cesta.ipa",
+          "size": 8808682,
+          "sha256": "e44f47c05f45547cf63dcad18decb082bf79a12477163050adfac0a34e59dc87",
           "minOSVersion": "15.0"
         }
       ],
@@ -32,7 +32,7 @@
         "privacy": {
           "NSMicrophoneUsageDescription": "Cesta usa el micrófono para dictar los productos de la lista.",
           "NSSpeechRecognitionUsageDescription": "Cesta reconoce en el dispositivo el nombre y la cantidad que dictas.",
-          "NSCameraUsageDescription": "Cesta usa la cámara para tomar fotos de tus productos y guardarlas sin internet.",
+          "NSCameraUsageDescription": "Cesta usa la cámara para escanear productos, etiquetas y tickets y tomar fotos. Las imágenes se procesan en el dispositivo.",
           "NSPhotoLibraryUsageDescription": "Cesta accede a tu galería para elegir fotos de tus productos.",
           "NSPhotoLibraryAddUsageDescription": "Cesta puede guardar copias de tus imágenes si lo eliges."
         }
