@@ -153,10 +153,7 @@ async function syncList(l) {
       if (local && norm(local.name) === norm(i.name))
         Object.assign(i, {
           description: local.description || "",
-          photoType: local.photoType,
-          photoRef: local.photoRef,
-          origPhotoRef: local.origPhotoRef,
-          photoFit: local.photoFit,
+          ...photoAttributes(local),
           emoji: local.emoji,
         });
     }

@@ -77,6 +77,7 @@ jobs:
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/js/shopping.js"
           test -f "$APP_PATH/js/scanner.js"
+          test -f "$APP_PATH/js/cutout.js"
           test -f "$APP_PATH/js/products.js"
           test -f "$APP_PATH/css/cesta.css"
           test -f "$APP_PATH/images/leche.jpg"
@@ -121,7 +122,7 @@ jobs:
           gh release create "${{ needs.build-ipa.outputs.tag }}" Cesta.ipa \
             --target "${{ github.sha }}" \
             --title "Cesta ${{ needs.build-ipa.outputs.tag }}" \
-            --notes "Escaneo de productos de EE. UU., fotos y descripciones de catálogo opcionales, referencias web en USD y lectura de etiquetas. Exporta un respaldo desde Ajustes antes de actualizar." \
+            --notes "Recorte automático de fondos en fotos de catálogo, cámara y galería. En Ajustes puedes recortar las fotos guardadas y conservar los originales. Exporta un respaldo antes de actualizar." \
             --latest
 
       - name: Update SideStore source.json
@@ -174,7 +175,7 @@ jobs:
                               "version": os.environ["VERSION"],
                               "buildVersion": build_num,
                               "date": rel_date,
-                              "localizedDescription": f"{tag} · Escáner de EE. UU., fotos y descripciones de catálogo, precios web en USD y lectura de etiquetas.",
+                              "localizedDescription": f"{tag} · Fotos de productos sin fondo, recorte local automático y opción de restaurar el original.",
                               "downloadURL": download_url,
                               "size": size,
                               "sha256": sha,

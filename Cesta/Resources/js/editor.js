@@ -5,6 +5,7 @@ let presetOpen = false;
 let cutoutCompareOriginal = false;
 let cutoutTimer = null,
   cutoutVersion = 0;
+let processingPhoto = -1;
 
 function syncSheetDepth() {
   const anyOpen = document.querySelectorAll(".backdrop.open").length > 0;
@@ -12,6 +13,8 @@ function syncSheetDepth() {
 }
 
 function openItemSheet(id, defaults = {}) {
+  clearTimeout(cutoutTimer);
+  ++cutoutVersion;
   editingItemId = id;
   presetOpen = false;
   cutoutCompareOriginal = false;
@@ -98,20 +101,23 @@ function renderItemFormControls() {
     ? `<img src="${src}" alt="Vista previa" />${showOrigPreview ? `<span class="photo-preview-tag" style="color:var(--amber)">Original</span>` : useCutoutStage ? `<span class="photo-preview-tag">${draftItem.bgCutout ? "Fondo recortado" : "Transparencia activa"}</span>` : ""}`
     : `<div class="icon-stage" style="${emojiBackdrop(sec.color)}"><span class="preview-emoji">${esc(draftItem.emoji || sec.emoji || "🛒")}</span></div>`;
 
-  const isCustom = draftItem.photoType === "custom" && !!getItemPhotoSrc(draftItem);
-  $("cutoutPanel").classList.toggle("open", isCustom);
-  if (isCustom) {
+  const hasPhoto = !!getItemPhotoSrc(draftItem);
+  $("cutoutPanel").classList.toggle("open", hasPhoto);
+  if (hasPhoto) {
     const hasOrig = !!(draftItem.origPhotoRef && customPhotos.has(draftItem.origPhotoRef));
-    const isCut = !!draftItem.bgCutout;
-    const isNativeAlpha = !isCut && !!draftItem.hasAlpha;
-    $("btnRemoveBg").style.display = !isCut && !isNativeAlpha ? "inline-flex" : "none";
+    const isCut = draftItem.photoType === "custom" && !!draftItem.bgCutout;
+    const isNativeAlpha = draftItem.photoType === "custom" && !isCut && !!draftItem.hasAlpha;
+    const vision = isCut && draftItem.bgMethod === "vision";
+    $("btnRemoveBg").style.display = !isNativeAlpha && (!isCut || (native && !vision)) ? "inline-flex" : "none";
+    $("btnRemoveBg").textContent = isCut ? "Automático" : "Quitar fondo";
+    $("btnEdgeBg").style.display = !isNativeAlpha && (!isCut || vision) ? "inline-flex" : "none";
     $("btnCompareBg").style.display = isCut && hasOrig ? "inline-flex" : "none";
     $("btnCompareBg").classList.toggle("active", cutoutCompareOriginal);
     $("btnCompareBg").textContent = cutoutCompareOriginal ? "Ver recorte" : "Ver original";
     $("btnRestoreBg").style.display = isCut && hasOrig ? "inline-flex" : "none";
     $("btnFitToggle").style.display = isNativeAlpha || isCut ? "inline-flex" : "none";
     $("btnFitToggle").textContent = draftItem.photoFit === "cutout" ? "Llenar" : "Centrar";
-    $("cutoutControls").style.display = isCut ? "flex" : "none";
+    $("cutoutControls").style.display = isCut && !vision ? "flex" : "none";
     const tol = draftItem.bgTolerance ?? 30;
     $("bgTolerance").value = tol;
     $("bgToleranceVal").textContent = tol;
@@ -121,14 +127,17 @@ function renderItemFormControls() {
       $("cutoutTitle").textContent = "Recorte transparente listo";
       $("cutoutTip").textContent =
         "Se conservó la transparencia real para lucir limpia sobre el fondo oscuro.";
+    } else if (vision) {
+      $("cutoutTitle").textContent = "Producto sin fondo";
+      $("cutoutTip").textContent = "Recortado en tu dispositivo. Compara con el original o prueba Fondo liso para ajustar el borde.";
     } else if (isCut) {
       $("cutoutTitle").textContent = "Recorte sin fondo";
       $("cutoutTip").textContent =
         "Ajusta la tolerancia sin dañar la foto original. Puedes restaurarla cuando quieras.";
     } else {
-      $("cutoutTitle").textContent = "¿Tiene fondo blanco o liso?";
+      $("cutoutTitle").textContent = "Recorte del producto";
       $("cutoutTip").textContent =
-        "Recorta fondos uniformes desde los bordes (o pega el recorte directo desde Fotos/Safari en iPhone).";
+        "Quitar fondo detecta el producto. Para fondos de un solo color, prueba Fondo liso.";
     }
   }
 
@@ -320,7 +329,7 @@ function loadImageFromSrc(src) {
 
 async function processImageBlob(blob) {
   const img = await loadImageFromBlob(blob);
-  const maxDim = 560;
+  const maxDim = 960;
   const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
   const w = Math.max(1, Math.round(img.width * scale));
   const h = Math.max(1, Math.round(img.height * scale));
@@ -347,150 +356,31 @@ async function processImageBlob(blob) {
     };
   }
 
-  const origDataUrl = canvas.toDataURL("image/jpeg", 0.84);
-  const targetW = 480,
-    targetH = 360;
-  const cov = document.createElement("canvas");
-  cov.width = targetW;
-  cov.height = targetH;
-  const targetRatio = targetW / targetH,
-    imgRatio = img.width / img.height;
-  let sx = 0,
-    sy = 0,
-    sw = img.width,
-    sh = img.height;
-  if (imgRatio > targetRatio) {
-    sw = img.height * targetRatio;
-    sx = (img.width - sw) / 2;
-  } else {
-    sh = img.width / targetRatio;
-    sy = (img.height - sh) / 2;
-  }
-  cov.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
-  return { dataUrl: cov.toDataURL("image/jpeg", 0.8), origDataUrl, hasAlpha: false, photoFit: "cover" };
+  const origDataUrl = canvas.toDataURL("image/jpeg", 0.92);
+  const cut = await productCutout(origDataUrl).catch(() => null);
+  if (cut) return { ...cut, origDataUrl, hasAlpha: false, photoFit: "cutout" };
+  // Failed segmentation must not crop the top or bottom of the package.
+  const preview = document.createElement("canvas");
+  const ratio = Math.min(1, 560 / Math.max(w, h));
+  preview.width = Math.max(1, Math.round(w * ratio));
+  preview.height = Math.max(1, Math.round(h * ratio));
+  preview.getContext("2d").drawImage(canvas, 0, 0, preview.width, preview.height);
+  return { dataUrl: preview.toDataURL("image/jpeg", 0.88), origDataUrl, hasAlpha: false, photoFit: "original" };
 }
 
-async function removeUniformBackground(origSrc, tolerance = 30, softEdge = true) {
-  const img = await loadImageFromSrc(origSrc);
-  const w = img.width,
-    h = img.height;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  ctx.drawImage(img, 0, 0);
-  const imageData = ctx.getImageData(0, 0, w, h);
-  const d = imageData.data;
-
-  const pts = [
-    [0, 0],
-    [w - 1, 0],
-    [0, h - 1],
-    [w - 1, h - 1],
-    [Math.floor(w * 0.25), 0],
-    [Math.floor(w * 0.5), 0],
-    [Math.floor(w * 0.75), 0],
-    [Math.floor(w * 0.25), h - 1],
-    [Math.floor(w * 0.5), h - 1],
-    [Math.floor(w * 0.75), h - 1],
-    [0, Math.floor(h * 0.5)],
-    [w - 1, Math.floor(h * 0.5)],
-  ];
-  const samples = pts.map(([px, py]) => {
-    const i = (py * w + px) * 4;
-    return [d[i], d[i + 1], d[i + 2]];
-  });
-  const med = (arr) => arr.slice().sort((a, b) => a - b)[Math.floor(arr.length / 2)];
-  const bgR = med(samples.map((p) => p[0])),
-    bgG = med(samples.map((p) => p[1])),
-    bgB = med(samples.map((p) => p[2]));
-
-  const colorDist = (idx) => {
-    const dr = d[idx] - bgR,
-      dg = d[idx + 1] - bgG,
-      db = d[idx + 2] - bgB;
-    const rmean = (d[idx] + bgR) * 0.5;
-    return Math.sqrt((2 + rmean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rmean) / 256) * db * db);
-  };
-
-  const thresh = tolerance * 2.55;
-  const softThresh = thresh * 1.45;
-  const total = w * h;
-  const visited = new Uint8Array(total),
-    bgMask = new Uint8Array(total),
-    queue = new Int32Array(total);
-  let head = 0,
-    tail = 0;
-
-  const tryEnq = (x, y) => {
-    const p = y * w + x;
-    if (visited[p]) return;
-    if (colorDist(p * 4) <= thresh) {
-      visited[p] = 1;
-      bgMask[p] = 1;
-      queue[tail++] = p;
-    }
-  };
-  for (let x = 0; x < w; x++) {
-    tryEnq(x, 0);
-    tryEnq(x, h - 1);
-  }
-  for (let y = 1; y < h - 1; y++) {
-    tryEnq(0, y);
-    tryEnq(w - 1, y);
-  }
-
-  while (head < tail) {
-    const p = queue[head++],
-      x = p % w,
-      y = (p - x) / w;
-    if (x > 0) tryEnq(x - 1, y);
-    if (x < w - 1) tryEnq(x + 1, y);
-    if (y > 0) tryEnq(x, y - 1);
-    if (y < h - 1) tryEnq(x, y + 1);
-  }
-
-  for (let p = 0; p < total; p++) if (bgMask[p]) d[p * 4 + 3] = 0;
-
-  if (softEdge) {
-    const isBgLight = (bgR + bgG + bgB) / 3 > 175;
-    for (let y = 1; y < h - 1; y++) {
-      for (let x = 1; x < w - 1; x++) {
-        const p = y * w + x;
-        if (bgMask[p]) continue;
-        const touch =
-          bgMask[p - 1] ||
-          bgMask[p + 1] ||
-          bgMask[p - w] ||
-          bgMask[p + w] ||
-          bgMask[p - w - 1] ||
-          bgMask[p - w + 1] ||
-          bgMask[p + w - 1] ||
-          bgMask[p + w + 1];
-        if (!touch) continue;
-        const idx = p * 4,
-          dist = colorDist(idx);
-        if (dist < softThresh) {
-          const factor = Math.max(0.18, (dist - thresh * 0.65) / Math.max(1, softThresh - thresh * 0.65));
-          d[idx + 3] = Math.round(d[idx + 3] * Math.min(1, factor));
-          if (isBgLight) {
-            const pull = 1 - (1 - Math.min(1, factor)) * 0.35;
-            d[idx] = Math.round(d[idx] * pull);
-            d[idx + 1] = Math.round(d[idx + 1] * pull);
-            d[idx + 2] = Math.round(d[idx + 2] * pull);
-          }
-        }
-      }
-    }
-  }
-  ctx.putImageData(imageData, 0, 0);
-  return encodeAlphaCanvas(trimTransparentCanvas(canvas, 0.05));
-}
 
 async function saveImageBlob(blob, label = "Foto guardada localmente") {
+  clearTimeout(cutoutTimer);
+  showToast("Preparando la foto…");
   const owner = draftItem,
     version = ++cutoutVersion;
-  const res = await processImageBlob(blob);
+  processingPhoto = version;
+  let res;
+  try {
+    res = await processImageBlob(blob);
+  } finally {
+    if (processingPhoto === version) processingPhoto = -1;
+  }
   if (!owner || owner !== draftItem || version !== cutoutVersion) return;
   const photoId = uid("ph");
   customPhotos.set(photoId, res.dataUrl);
@@ -505,12 +395,13 @@ async function saveImageBlob(blob, label = "Foto guardada localmente") {
   draftItem.photoRef = photoId;
   draftItem.hasAlpha = res.hasAlpha;
   draftItem.photoFit = res.photoFit;
-  draftItem.bgCutout = false;
-  draftItem.bgTolerance = 30;
+  draftItem.bgCutout = !!res.method;
+  draftItem.bgMethod = res.method || "";
+  draftItem.bgTolerance = res.method === "border" ? 12 : 30;
   draftItem.bgFeather = true;
   cutoutCompareOriginal = false;
   renderItemFormControls();
-  showToast(res.hasAlpha ? "Recorte transparente listo" : label);
+  showToast(res.hasAlpha || res.method ? "Producto sin fondo" : label);
 }
 
 async function handleImageInput(input) {
@@ -542,44 +433,40 @@ $("btnRemovePhoto").addEventListener("click", () => {
   renderItemFormControls();
 });
 
-async function applyCutoutFromOriginal(showFeedback = false) {
-  if (!draftItem || !draftItem.origPhotoRef || !customPhotos.has(draftItem.origPhotoRef)) return;
+async function applyCutoutFromOriginal(manual = false) {
+  const owner = draftItem;
+  if (!owner || owner.photoType === "emoji") return;
+  const token = ++cutoutVersion;
+  processingPhoto = token;
+  clearTimeout(cutoutTimer);
+  $("cutoutTip").textContent = "Separando el producto del fondo…";
   try {
-    const owner = draftItem,
-      token = ++cutoutVersion;
-    const outUrl = await removeUniformBackground(
-      await fullPhoto(owner.origPhotoRef),
-      Number(draftItem.bgTolerance ?? 30),
-      draftItem.bgFeather !== false,
-    );
+    const source = await originalPhoto(owner);
     if (owner !== draftItem || token !== cutoutVersion) return;
-    const newId = uid("ph");
-    customPhotos.set(newId, outUrl);
-    draftItem.photoType = "custom";
-    draftItem.photoRef = newId;
-    draftItem.bgCutout = true;
-    draftItem.photoFit = "cutout";
+    const result = await productCutout(source, {
+      manual, tolerance: Number(owner.bgTolerance ?? 30), feather: owner.bgFeather !== false,
+    });
+    if (owner !== draftItem || token !== cutoutVersion) return;
+    if (!result) {
+      renderItemFormControls();
+      $("cutoutTip").textContent = "No se detectó un contorno claro. Prueba con un fondo que contraste.";
+      return;
+    }
+    applySavedCutout(owner, result, source);
     cutoutCompareOriginal = false;
     renderItemFormControls();
-    if (showFeedback) showToast("Fondo recortado · Ajusta tolerancia si hace falta");
-  } catch (err) {
-    showToast("No se pudo recortar el fondo");
+  } catch {
+    if (owner === draftItem && token === cutoutVersion) {
+      renderItemFormControls();
+      showToast("No se pudo recortar el fondo");
+    }
+  } finally {
+    if (processingPhoto === token) processingPhoto = -1;
   }
 }
 
-$("btnRemoveBg").addEventListener("click", async () => {
-  if (!draftItem || draftItem.photoType !== "custom") return;
-  if (!draftItem.origPhotoRef || !customPhotos.has(draftItem.origPhotoRef)) {
-    const curSrc = getItemPhotoSrc(draftItem);
-    if (!curSrc) return;
-    const origId = uid("orig");
-    customPhotos.set(origId, curSrc);
-    draftItem.origPhotoRef = origId;
-  }
-  draftItem.bgTolerance = draftItem.bgTolerance ?? 30;
-  draftItem.bgFeather = draftItem.bgFeather !== false;
-  await applyCutoutFromOriginal(true);
-});
+$("btnRemoveBg").onclick = () => applyCutoutFromOriginal();
+$("btnEdgeBg").onclick = () => applyCutoutFromOriginal(true);
 
 $("bgTolerance").addEventListener("input", (e) => {
   const val = Number(e.target.value);
@@ -587,13 +474,17 @@ $("bgTolerance").addEventListener("input", (e) => {
   if (!draftItem) return;
   draftItem.bgTolerance = val;
   clearTimeout(cutoutTimer);
-  cutoutTimer = setTimeout(() => applyCutoutFromOriginal(false), 60);
+  processingPhoto = ++cutoutVersion;
+  const version = cutoutVersion;
+  cutoutTimer = setTimeout(() => {
+    if (version === cutoutVersion) applyCutoutFromOriginal(true);
+  }, 90);
 });
 
 $("btnFeatherBg").addEventListener("click", () => {
   if (!draftItem) return;
   draftItem.bgFeather = draftItem.bgFeather === false;
-  applyCutoutFromOriginal(false);
+  applyCutoutFromOriginal(true);
 });
 
 $("btnCompareBg").addEventListener("click", () => {
@@ -606,8 +497,9 @@ $("btnRestoreBg").addEventListener("click", () => {
   ++cutoutVersion;
   clearTimeout(cutoutTimer);
   draftItem.photoRef = draftItem.origPhotoRef;
-  draftItem.photoFit = "cover";
+  draftItem.photoFit = "original";
   draftItem.bgCutout = false;
+  draftItem.bgMethod = "";
   cutoutCompareOriginal = false;
   renderItemFormControls();
   showToast("Foto original restaurada");
@@ -706,6 +598,7 @@ toggleSwitch("urgentToggleRow", "urgent");
 toggleSwitch("habitualToggleRow", "habitual");
 
 $("btnSaveItem").addEventListener("click", () => {
+  if (processingPhoto === cutoutVersion) return showToast("Espera a que termine el recorte");
   const name = $("fName").value.trim();
   if (!name) {
     $("fName").focus();

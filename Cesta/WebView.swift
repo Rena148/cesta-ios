@@ -47,6 +47,7 @@ struct CestaWebView: UIViewRepresentable {
         }
         weak var web: WKWebView?
         private let queue = DispatchQueue(label: "com.personal.cesta.io", qos: .userInitiated)
+        private let photoQueue = DispatchQueue(label: "com.personal.cesta.cutouts", qos: .userInitiated)
         private let store = CestaStore()
         let dictation = Dictation()
         private var pickerRequest: (JSONObject, BridgeReply)?
@@ -123,6 +124,11 @@ struct CestaWebView: UIViewRepresentable {
                 ProductLookup.lookup(args, reply: reply)
             case "productPhoto":
                 ProductLookup.photo(args, reply: reply)
+            case "foreground":
+                photoQueue.async {
+                    let result = autoreleasepool { try? Capture.foreground(args) }
+                    DispatchQueue.main.async { reply(result, nil) }
+                }
             case "dictate":
                 guard let vc = presenter else { reply(nil, "Sin ventana"); return }
                 dictation.start(from: vc, reply: reply)
@@ -139,6 +145,12 @@ struct CestaWebView: UIViewRepresentable {
                     case "load": return try self.store.load(previous: args["previous"] as? Bool == true)
                     case "save": try self.store.save(args); return true
                     case "photo": return try self.store.photo(args["key"] as? String ?? "")
+                    case "presetPhoto":
+                        guard let key = args["key"] as? String, !key.isEmpty,
+                              key.utf8.allSatisfy({ (97...122).contains($0) }),
+                              let file = Bundle.main.url(forResource: key, withExtension: "jpg", subdirectory: "images")
+                        else { throw CestaError.invalid }
+                        return "data:image/jpeg;base64," + (try Data(contentsOf: file)).base64EncodedString()
                     case "scan", "receipt", "shelf": return try Capture.recognize(args)
                     case "readShared", "writeShared", "unlink": return try SharedFiles.access(args)
                     case "export":

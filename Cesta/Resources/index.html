@@ -348,6 +348,7 @@
                 <span class="cutout-title" id="cutoutTitle">Fondo del recuadro</span>
                 <div class="cutout-btn-row">
                   <button type="button" class="cutout-chip" id="btnRemoveBg">Quitar fondo</button>
+                  <button type="button" class="cutout-chip" id="btnEdgeBg" style="display: none">Fondo liso</button>
                   <button type="button" class="cutout-chip" id="btnCompareBg" style="display: none">
                     Ver original
                   </button>
@@ -360,7 +361,7 @@
                 </div>
               </div>
               <div class="cutout-slider-row" id="cutoutControls" style="display: none">
-                <span>Tolerancia</span>
+                <label for="bgTolerance">Tolerancia</label>
                 <input type="range" id="bgTolerance" min="6" max="80" value="30" />
                 <span class="cutout-slider-val" id="bgToleranceVal">30</span>
                 <button
@@ -600,6 +601,7 @@
     <script defer src="js/products.js"></script>
     <script defer src="js/storage.js"></script>
     <script defer src="js/app.js"></script>
+    <script defer src="js/cutout.js"></script>
     <script defer src="js/editor.js"></script>
     <script defer src="js/shopping.js"></script>
     <script defer src="js/scanner.js"></script>

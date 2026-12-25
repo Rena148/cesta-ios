@@ -68,7 +68,7 @@ function getItemPhotoSrc(item) {
 }
 
 function isCutoutItem(item) {
-  return item && item.photoType === "custom" && item.photoFit === "cutout" && !!getItemPhotoSrc(item);
+  return item && item.photoType === "custom" && ["cutout", "original"].includes(item.photoFit) && !!getItemPhotoSrc(item);
 }
 
 function emojiBackdrop(color) {
@@ -78,7 +78,7 @@ function emojiBackdrop(color) {
 
 function renderMedia(item, sec) {
   const src = getItemPhotoSrc(item);
-  if (src) return `<img loading="lazy" src="${src}" alt="${esc(item.name)}" />`;
+  if (src) return `<img loading="lazy" class="${isCutoutItem(item) ? "tip-cutout" : ""}" src="${src}" alt="${esc(item.name)}" />`;
   return `<div class="icon-stage" style="${emojiBackdrop(sec.color)}">${esc(item.emoji || sec.emoji || "🛒")}</div>`;
 }
 
@@ -683,6 +683,13 @@ function renderSettingsView() {
     <section class="panel">
       <div class="setting-row">
         <div class="setting-copy">
+          <strong>Fotos sin fondo</strong>
+          <span>Recorta los productos guardados y conserva los originales.</span>
+        </div>
+        <button type="button" class="secondary-btn" id="batchCutouts">Recortar</button>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy">
           <strong>Exportar respaldo</strong>
           <span>Incluye listas, secciones y ${photoCount} ${photoCount === 1 ? "foto propia" : "fotos propias"}</span>
         </div>
@@ -755,6 +762,7 @@ function renderSettingsView() {
     });
   });
   $("btnExportJson")?.addEventListener("click", exportBackup);
+  $("batchCutouts")?.addEventListener("click", offerCutoutBatch);
   $("btnImportJson")?.addEventListener("click", () => $("importJsonInput").click());
   $("btnAskReset")?.addEventListener("click", () => {
     confirmReset = !confirmReset;

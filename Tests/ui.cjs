@@ -144,6 +144,7 @@ const url = pathToFileURL(path.resolve("Cesta/Resources/index.html")).href;
               switch (m.op) {
                 case "save":
                   if (store.fail) throw Error("disk");
+                  Object.assign(store.photos ||= {}, m.customPhotos);
                   store.snapshot = m;
                   return true;
                 case "load":
@@ -170,6 +171,10 @@ const url = pathToFileURL(path.resolve("Cesta/Resources/index.html")).href;
                   if (store.slowPhoto) return new Promise((resolve) => { store.finishPhoto = resolve; });
                   return store.photo;
                 case "photo":
+                  return store.photos[m.key];
+                case "foreground":
+                  return store.mask || null;
+                case "presetPhoto":
                   return store.photo;
                 case "product":
                   (store.queries ||= []).push(m);
@@ -236,7 +241,15 @@ const url = pathToFileURL(path.resolve("Cesta/Resources/index.html")).href;
     console.log("OK • lectura fallida, migración v7 y gesto de posponer");
     await value(() => {
       const canvas = document.createElement("canvas");
-      mock.photo = canvas.toDataURL("image/jpeg");
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#b02427";
+      ctx.fillRect(100,15,100,120);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(110,55,80,45);
+      mock.mask = canvas.toDataURL("image/png");
+      ctx.globalCompositeOperation = "destination-over";
+      ctx.fillRect(0,0,300,150);
+      mock.photo = canvas.toDataURL("image/jpeg", .95);
       mock.live = { value: "0049000042566" };
       mock.products = [{ upc: "049000042566", title: "Soda", description: "Bebida sin azúcar", images: ["https://i5.walmartimages.com/a.jpg"],
         offers: [{ domain: "walmart.com", currency: "", price: 5.49, updated_t: Date.now()/1000-100 }] }];
@@ -269,7 +282,10 @@ const url = pathToFileURL(path.resolve("Cesta/Resources/index.html")).href;
     await click("#useScan");
     await saved();
     assert.equal(await value("state.items[0].price"), 3.98);
-    assert.equal(await value("mock.snapshot.customPhotos[state.items[0].photoRef]"), await value("mock.photo"));
+    assert.equal(await value("mock.snapshot.customPhotos[state.items[0].origPhotoRef]"), await value("mock.photo"));
+    assert.equal(await value("state.items[0].bgMethod"), "vision");
+    assert.equal(await value("state.items[0].photoFit"), "cutout");
+    assert.ok(await value("photoPlane(getItemPhotoSrc(state.items[0])).then(p => usableMask(p.pixels,false))"));
     assert.equal(await value("decodeSnapshot(mock.snapshot).next.items[0].description"), "Bebida sin azúcar");
     await value("productCache.clear();mock.offline=true");
     await value("state.items[0].checked=true; state.items[0].qty=2; state.items[0].priceMode='total'");
@@ -279,7 +295,7 @@ const url = pathToFileURL(path.resolve("Cesta/Resources/index.html")).href;
     assert.equal(await page.inputValue("#scanName"), "Soda");
     assert.equal(await page.innerText("#scanPriceLabel"), "Total del producto ($)");
     assert.equal(await page.innerText("#scanDescription"), "Bebida sin azúcar");
-    assert.equal(await page.getAttribute("#scanPhoto", "src"), await value("mock.photo"));
+    assert.equal(await page.getAttribute("#scanPhoto", "src"), await value("getItemPhotoSrc(state.items[0])"));
     await click("#useScan");
     assert.deepEqual(await value("[state.items.length,state.items[0].checked,lineCost(state.items[0])]"), [11,true,398]);
     await act("scan");
@@ -333,6 +349,24 @@ const url = pathToFileURL(path.resolve("Cesta/Resources/index.html")).href;
     await page.setViewportSize({ width: 320, height: 640 });
     await value("state.large=true;updateAppearance()");
     assert.ok(await value('document.querySelector(".pop").scrollWidth <= document.querySelector(".pop").clientWidth'));
+    await click("#popup [data-action=close]");
+    await value("openItemSheet(state.items.find(i => i.name==='Soda').id)");
+    await click("#btnCompareBg");
+    assert.equal(await page.getAttribute("#itemPhotoPreview img", "src"), await value("mock.photo"));
+    await click("#btnRestoreBg");
+    assert.equal(await value("draftItem.photoRef === draftItem.origPhotoRef"), true);
+    await click("#btnSaveItem");
+    await saved();
+    await value("mock.mask=null");
+    await act("market");
+    await tab("sections");
+    await click("#batchCutouts");
+    await click("#startCutouts");
+    await page.waitForFunction(() => document.getElementById("batchProgress").textContent.includes("aplicados"));
+    await saved();
+    assert.equal(await value("state.items.find(i=>i.name==='Soda').bgMethod"), "border");
+    assert.ok(await value("state.items.filter(i=>i.bgCutout).every(i=>i.origPhotoRef && mock.photos[i.origPhotoRef]===mock.photo)"));
+    console.log("OK • recorte automático, original, restauración y recorte en lote sin Vision");
     console.log("OK • escaneo en vivo simulado, consulta opcional, etiqueta, varios códigos, respaldo y sin conexión");
     assert.deepEqual(errors, []);
   } catch (err) {

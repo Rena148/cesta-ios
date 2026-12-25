@@ -1,7 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const code = ["catalog", "model", "products"]
+const code = ["catalog", "model", "products", "cutout"]
   .map((k) => fs.readFileSync("Cesta/Resources/js/" + k + ".js", "utf8"))
   .join("\n");
 const {
@@ -16,10 +16,44 @@ const {
   receiptLines,
   photoIDs,
   gtin, sameCode, readProduct, productData, recentOffer, shelfPrices, storeUS,
+  clearBorder, usableMask,
 } = Function(
   code +
-    "\nreturn {parseQuantity,upgrade,defaultState,listOf,totals,purchase,prices,suggest,receiptLines,photoIDs,gtin,sameCode,readProduct,productData,recentOffer,shelfPrices,storeUS}",
+    "\nreturn {parseQuantity,upgrade,defaultState,listOf,totals,purchase,prices,suggest,receiptLines,photoIDs,gtin,sameCode,readProduct,productData,recentOffer,shelfPrices,storeUS,clearBorder,usableMask}",
 )();
+function testPlane() {
+  const data = new Uint8ClampedArray(100 * 100 * 4).fill(255);
+  return {width: 100, height: 100, data, set(x,y,rgb) { data.set(rgb, (y*100+x)*4); },
+    alpha(x,y) { return data[(y*100+x)*4+3]; }};
+}
+test("el recorte mantiene etiquetas blancas y bordes claros sobre blanco", () => {
+  const img = testPlane();
+  for (let y=10; y<90; y++) for (let x=25; x<75; x++) {
+    if (x<30 || x>69 || y<20 || y>79) img.set(x,y,[244,244,244]);
+  }
+  assert.ok(clearBorder(img,30,true,true));
+  assert.equal(img.alpha(3,3),0);
+  assert.equal(img.alpha(25,22),255);
+  assert.equal(img.alpha(45,55),255);
+  assert.ok(usableMask(img));
+});
+test("suaviza el contorno exterior sin dejar un halo claro", () => {
+  const img = testPlane();
+  for (let y=10;y<90;y++) for (let x=20;x<80;x++) img.set(x,y,x===20?[227,128,128]:[200,0,0]);
+  clearBorder(img,30,true,true);
+  assert.ok(img.alpha(20,45)>110 && img.alpha(20,45)<140);
+  assert.equal(img.alpha(21,45),255);
+  assert.ok(img.data[(45*100+20)*4+1]<5);
+});
+test("descarta máscaras vacías, sin transparencia o con un borde demasiado irregular", () => {
+  const img=testPlane();
+  assert.equal(clearBorder(img,30,true,true),false);
+  assert.equal(usableMask(img),false);
+  for (let x=0;x<100;x++) for (let y=0;y<100;y+=2) img.set(x,y,[1,5,15]);
+  assert.equal(clearBorder(img,30,true,true),false);
+  img.data.fill(0);
+  assert.equal(usableMask(img),false);
+});
 for (const [raw, qty, unit, text] of [
   ["3 limones", 3, "pza", "limones"],
   ["2 leche", 2, "pza", "leche"],

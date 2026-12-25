@@ -344,7 +344,8 @@ summary {
   max-width: 115px;
   aspect-ratio: 1;
   object-fit: contain;
-  background: white;
+  background: transparent;
+  filter: drop-shadow(0 4px 5px #0003);
 }
 #scanDescription {
   font-size: 14px;
@@ -393,8 +394,27 @@ summary {
   user-select: none;
   -webkit-user-select: none;
 }
-.cutout-stage img {
-  filter: drop-shadow(0 6px 5px #0004);
+.card-media.cutout-stage,
+.list-thumb.cutout-stage,
+.photo-preview.cutout-stage {
+  background: radial-gradient(ellipse at 50% 45%, var(--surface-2), var(--surface));
+}
+.card-media.cutout-stage::after {
+  display: none;
+}
+.card-media.cutout-stage img,
+.list-thumb.cutout-stage img,
+.photo-preview.cutout-stage img {
+  filter: drop-shadow(0 4px 4px #0003);
+}
+.card-media.cutout-stage img {
+  padding: 6px;
+}
+.photo-preview img {
+  object-fit: contain;
+}
+.tips button img.tip-cutout {
+  object-fit: contain;
 }
 .dock-glider {
   width: calc((100% - 10px) / 4);

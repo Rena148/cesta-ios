@@ -35,7 +35,7 @@ final class ProductLookup: NSObject, URLSessionTaskDelegate {
               let url = endpoint(provider, code: code) else { reply(nil, "Código no válido"); return }
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Cesta/2.1.0 (https://github.com/Rena148/cesta-ios)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Cesta/2.1.1 (https://github.com/Rena148/cesta-ios)", forHTTPHeaderField: "User-Agent")
         session.dataTask(with: request) { data, response, error in
             let status = (response as? HTTPURLResponse)?.statusCode
             var result: JSONObject?
@@ -80,19 +80,14 @@ final class ProductLookup: NSObject, URLSessionTaskDelegate {
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
               min(image.width, image.height) >= 48 else { return nil }
-        // Re-encode locally, without metadata. Keep the complete package in view.
-        let side = CGFloat(max(image.width, image.height))
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = true
-        let bounds = CGRect(x: 0, y: 0, width: side, height: side)
-        let jpeg = UIGraphicsImageRenderer(size: bounds.size, format: format).jpegData(withCompressionQuality: 0.85) { ctx in
-            UIColor.white.setFill()
-            ctx.fill(bounds)
-            let photo = UIImage(cgImage: image)
-            photo.draw(at: CGPoint(x: (side - photo.size.width) / 2, y: (side - photo.size.height) / 2))
+        // Keep the true border for segmentation and retain transparent packaging photos.
+        let photo = UIImage(cgImage: image)
+        switch image.alphaInfo {
+        case .none, .noneSkipFirst, .noneSkipLast:
+            return photo.jpegData(compressionQuality: 0.92).map { "data:image/jpeg;base64," + $0.base64EncodedString() }
+        default:
+            return photo.pngData().map { "data:image/png;base64," + $0.base64EncodedString() }
         }
-        return "data:image/jpeg;base64," + jpeg.base64EncodedString()
     }
 
     static func photo(_ args: JSONObject, reply: @escaping BridgeReply) {

@@ -1,6 +1,6 @@
 # Cesta 2.1 para iPhone y iPad
 
-Cesta organiza listas de compras con fotos, precios y presupuestos en el dispositivo. El proyecto combina SwiftUI, WKWebView y recursos web locales. La versión de código es 2.1.0. La [fuente de SideStore](source.json) describe la última compilación publicada y solo se actualiza después de publicar una IPA nueva.
+Cesta organiza listas de compras con fotos, precios y presupuestos en el dispositivo. El proyecto combina SwiftUI, WKWebView y recursos web locales. La versión de código es 2.1.1. La [fuente de SideStore](source.json) describe la última compilación publicada y solo se actualiza después de publicar una IPA nueva.
 
 ## Usar la app
 
@@ -22,6 +22,14 @@ Cesta organiza listas de compras con fotos, precios y presupuestos en el disposi
 4. Para capturar el precio local, pulsa **Leer etiqueta**, fotografía de cerca el precio de venta y toca el importe correcto. Comprueba los centavos, la presentación, las promociones y la unidad antes de guardar. El reconocimiento se hace en el dispositivo. También puedes escribir el precio o comprobarlo con el [escáner de Walmart](https://www.walmart.com/cp/check-a-price/8525999) o [Warehouse Tools de Costco](https://www.costco.com/f/-/costco-app).
 5. Los precios web son referencias de la tienda elegida en USD, con fecha de los últimos 30 días. Solo se aplican al pulsar **Usar precio**. Pueden diferir del precio en caja. Las compras anteriores se muestran por separado. Cesta no convierte divisas. Usa listas separadas si compras en distintas monedas.
 6. Pulsa **Agregar a la lista** o **Editar detalles** para revisar la cantidad y la sección. Volver a escanear un artículo que ya está en la lista permite revisarlo sin duplicarlo ni desmarcarlo.
+
+## Fotos sin fondo
+
+Las fotos nuevas del escáner, la cámara y la galería se recortan en el dispositivo. Cesta conserva la transparencia de las imágenes que ya vienen recortadas. En equipos compatibles con iOS 17 o posterior, Vision detecta los objetos del primer plano. Si no puede separarlos, Cesta intenta quitar fondos lisos desde los bordes. Si no identifica un contorno fiable, conserva la foto.
+
+Para fotos anteriores, abre **Ajustes → Fotos sin fondo → Recortar**. Se procesan las fotos de todas tus listas, incluidas las de ejemplo. Puedes cerrar el panel para detener el proceso y conservar lo ya hecho.
+
+Toca un producto para **Ver original** o **Restaurar** y guarda los cambios. Cesta conserva la versión original que almacenó en la app. Para ajustar un recorte, usa **Fondo liso**, mueve **Tolerancia** y prueba **Suave**. Los envoltorios transparentes y los envases blancos sobre blanco pueden requerir una nueva foto sobre una superficie de otro color.
 
 ## Cámara, voz y Atajos
 

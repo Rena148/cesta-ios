@@ -110,8 +110,10 @@ async function lookupProduct(code, active, preview, needsPhoto) {
           for (const url of product.images) {
             if (!active()) return;
             const photo = await rpc("productPhoto", { url }).catch(() => null);
-            if (typeof photo === "string" && /^data:image\/jpeg;base64,[a-z0-9+/]+=*$/i.test(photo)) {
+            if (typeof photo === "string" && /^data:image\/(?:jpeg|png);base64,[a-z0-9+/]+=*$/i.test(photo)) {
+              if (!active()) return;
               result.photo = photo;
+              result.cutout = await productCutout(photo).catch(() => null);
               result.photoSource = provider === "food" ? "Open Food Facts · CC BY-SA" : "UPCitemdb";
               break;
             }
@@ -281,7 +283,7 @@ function reviewProduct(product, auto) {
         busy(false);
         skip.hidden = !!ownPhoto || !result.photo;
         if (!ownPhoto && result.photo) {
-          photo.src = result.photo;
+          photo.src = result.cutout?.dataUrl || result.photo;
           photo.hidden = false;
           photoStatus.textContent = "Foto de " + result.photoSource;
           skip.textContent = "Quitar foto";
@@ -331,13 +333,13 @@ function reviewProduct(product, auto) {
     $("barcode").value = code;
     $("fDescription").value = description.textContent;
     if (ownPhoto && ownPhoto !== draftItem && draftItem.photoType !== "custom") {
-      for (const key of ["photoType", "photoRef", "origPhotoRef", "photoFit", "bgCutout", "hasAlpha"])
-        draftItem[key] = ownPhoto[key];
+      Object.assign(draftItem, photoAttributes(ownPhoto));
     } else if (!stopped && remote?.photo && !ownPhoto && draftItem.photoType !== "custom") {
       const key = uid("catalog");
       customPhotos.set(key, remote.photo);
-      Object.assign(draftItem, { photoType: "custom", photoRef: key, origPhotoRef: null,
-        photoFit: "cover", bgCutout: false, hasAlpha: false });
+      if (remote.cutout) attachCutout(draftItem, remote.cutout, key);
+      else Object.assign(draftItem, { photoType: "custom", photoRef: key, origPhotoRef: null,
+        photoFit: "original", bgCutout: false, hasAlpha: false });
     }
     $("fName").value = field.value.trim();
     $("fPrice").value = amount.value;

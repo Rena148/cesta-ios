@@ -21,7 +21,19 @@ final class CestaTests: XCTestCase {
         }
         try data.write(to: url)
         let preview = try XCTUnwrap(ProductLookup.thumbnail(url))
-        XCTAssertTrue(preview.hasPrefix("data:image/jpeg;base64,"))
+        let bytes = try XCTUnwrap(Data(base64Encoded: String(preview.split(separator: ",").last!)))
+        let decoded = try XCTUnwrap(UIImage(data: bytes))
+        XCTAssertLessThan(decoded.size.width, decoded.size.height)
+        let transparent = UIGraphicsImageRenderer(size: CGSize(width: 80, height: 100)).pngData { ctx in
+            UIColor.white.setFill()
+            ctx.fill(CGRect(x: 20, y: 20, width: 40, height: 60))
+        }
+        try transparent.write(to: url)
+        let cutout = try XCTUnwrap(ProductLookup.thumbnail(url))
+        XCTAssertTrue(cutout.hasPrefix("data:image/png;base64,"))
+        let png = try XCTUnwrap(Data(base64Encoded: String(cutout.split(separator: ",").last!)))
+        let cg = try XCTUnwrap(UIImage(data: png)?.cgImage)
+        XCTAssertTrue([CGImageAlphaInfo.premultipliedFirst, .premultipliedLast, .first, .last].contains(cg.alphaInfo))
     }
 
     func testReadProductQRFromPhoto() throws {

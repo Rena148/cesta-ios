@@ -6,6 +6,25 @@ import Vision
 import VisionKit
 
 enum Capture {
+    private static let imageContext = CIContext(options: [.cacheIntermediates: false])
+
+    static func foreground(_ message: JSONObject) throws -> String? {
+        guard #available(iOS 17.0, *),
+              let encoded = message["image"] as? String, encoded.utf8.count <= 8_000_000,
+              let data = Data(base64Encoded: encoded) else { return nil }
+        let handler = VNImageRequestHandler(data: data, options: [:])
+        let request = VNGenerateForegroundInstanceMaskRequest()
+        try handler.perform([request])
+        guard let result = request.results?.first, !result.allInstances.isEmpty else { return nil }
+        // Keep multipacks together. The client checks coverage before trimming the alpha bounds.
+        let pixels = try result.generateMaskedImage(ofInstances: result.allInstances, from: handler,
+                                                    croppedToInstancesExtent: false)
+        let output = CIImage(cvPixelBuffer: pixels)
+        guard let image = imageContext.createCGImage(output, from: output.extent),
+              let png = UIImage(cgImage: image).pngData() else { return nil }
+        return "data:image/png;base64," + png.base64EncodedString()
+    }
+
     static func recognize(_ message: JSONObject) throws -> Any {
         guard let encoded = message["image"] as? String, let data = Data(base64Encoded: encoded) else { throw CestaError.invalid }
         let handler = VNImageRequestHandler(data: data, options: [:])
