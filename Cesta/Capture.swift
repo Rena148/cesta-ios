@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreImage
 import Speech
 import UIKit
 import Vision
@@ -10,10 +11,24 @@ enum Capture {
         let handler = VNImageRequestHandler(data: data, options: [:])
         if message["op"] as? String == "scan" {
             let request = VNDetectBarcodesRequest()
-            try handler.perform([request])
-            return (request.results ?? []).compactMap { result -> JSONObject? in
-                guard let code = result.payloadStringValue else { return nil }
-                return ["value": code, "upce": result.symbology == .upce]
+            do {
+                try handler.perform([request])
+                let codes = (request.results ?? []).compactMap { result -> JSONObject? in
+                    guard let code = result.payloadStringValue, !code.isEmpty else { return nil }
+                    return ["value": code, "upce": result.symbology == .upce]
+                }
+                if !codes.isEmpty { return codes }
+            } catch {
+                // A QR may still be legible with Core Image when the Vision request fails.
+            }
+            guard let image = CIImage(data: data),
+                  let detector = CIDetector(ofType: CIDetectorTypeQRCode,
+                                            context: CIContext(options: [.useSoftwareRenderer: true]),
+                                            options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])
+            else { throw CestaError.unavailable }
+            return detector.features(in: image).compactMap { feature -> JSONObject? in
+                guard let code = (feature as? CIQRCodeFeature)?.messageString else { return nil }
+                return ["value": code, "upce": false]
             }
         }
         let request = VNRecognizeTextRequest()
