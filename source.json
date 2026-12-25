@@ -17,13 +17,13 @@
       "category": "lifestyle",
       "versions": [
         {
-          "version": "2.1.0",
-          "buildVersion": "7",
-          "date": "2026-12-25T05:17:56Z",
-          "localizedDescription": "v2.1.0-build.7 · Escáner de EE. UU., fotos y descripciones de catálogo, precios web en USD y lectura de etiquetas.",
-          "downloadURL": "https://github.com/Rena148/cesta-ios/releases/download/v2.1.0-build.7/Cesta.ipa",
-          "size": 8808682,
-          "sha256": "e44f47c05f45547cf63dcad18decb082bf79a12477163050adfac0a34e59dc87",
+          "version": "2.1.1",
+          "buildVersion": "8",
+          "date": "2026-12-25T05:41:58Z",
+          "localizedDescription": "v2.1.1-build.8 · Fotos de productos sin fondo, recorte local automático y opción de restaurar el original.",
+          "downloadURL": "https://github.com/Rena148/cesta-ios/releases/download/v2.1.1-build.8/Cesta.ipa",
+          "size": 8813782,
+          "sha256": "38e944cc4751432b69733d3b8c759ccb2ac591752f91935b96bca4003cb88847",
           "minOSVersion": "15.0"
         }
       ],
