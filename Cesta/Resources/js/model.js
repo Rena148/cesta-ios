@@ -235,12 +235,99 @@ function suggest(s, now = Date.now()) {
     })
     .sort((a, b) => b.score - a.score);
 }
+function localDay(date = new Date()) {
+  return [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
+}
+
+function purchaseTime(day) {
+  if (day === localDay()) return Date.now();
+  const date = new Date(day + "T12:00:00");
+  if (!Number.isFinite(date.getTime()) || localDay(date) !== day || day > localDay() || day < "1900-01-01") return null;
+  return date.getTime();
+}
+
+function receiptInfo(text) {
+  const store = text.match(/\bST\s*#\s*(\d{1,5})\b/i);
+  const walmart = /\bwal[\s-]?mart\b/i.test(text) || !!store;
+  const date = text.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})\b/);
+  let day = "";
+  if (date) {
+    const us = walmart || Number(date[2]) > 12;
+    const value = [date[3].padStart(4,"20"), date[us ? 1 : 2].padStart(2,"0"), date[us ? 2 : 1].padStart(2,"0")].join("-");
+    if (purchaseTime(value)) day = value;
+  }
+  return { store: walmart ? "Walmart" + (store ? " #" + store[1] : "") : "", day };
+}
+
+function receiptSubtotal(text) {
+  const result = text.match(/^\s*SUB\s*TOTAL\s*\$?\s*(\d[\d,.]*[.,]\d{2})\s*$/im);
+  if (!result) return null;
+  const amount = Number(result[1].replace(/[.,]/g,""));
+  return Number.isSafeInteger(amount) ? amount : null;
+}
+
 function receiptLines(text) {
-  return text.split(/\n/).flatMap((row) => {
-    const m = row.trim().match(/^(.+?)\s+\$?\s*(\d+(?:[.,]\d{3})*[.,]\d{2})$/);
-    if (!m || /^(sub\s*total|total|iva|cambio|tarjeta|efectivo|ahorro|importe|pago|descuento)\b/i.test(m[1]))
-      return [];
-    const amount = Number(m[2].slice(0, -3).replace(/[.,]/g, "") + "." + m[2].slice(-2));
-    return validPrice(amount) ? [{ text: m[1], amount }] : [];
+  const items = [];
+  let pending = "";
+  for (const row of text.split(/\r?\n/)) {
+    let line = row.trim().replace(/\s+/g, " ");
+    if (/^(?:sub\s*total|total)\b/i.test(line)) break;
+    if (!line || /^(?:tax\d*|iva|cambio|tarjeta|efectivo|ahorro|importe|pago|descuento|cash|change|debit|credit|visa|mastercard|amex|tend|balance|payment|discount|coupon|savings|refund|return|st\s*#|tc\s*#|op\s*#|approved|auth|round up|you saved)\b/i.test(line)
+        || /^#|^\d{1,2}\/\d{1,2}\/|-\s*\$?\d+[.,]\d{2}|[.,]\d{2}\s*-/.test(line)) {
+      pending = "";
+      continue;
+    }
+    if (pending && /^(?:\d+\s*(?:@|AT|X)\s*)?\$?\s*\d+[.,]\d{2}/i.test(line)) line = pending + " " + line;
+    pending = "";
+    const m = line.match(/^(.+?)\s+\$?\s*(\d+(?:[.,]\d{3})*[.,]\d{2})\s*(?:[NXFTABO])?$/i);
+    if (!m) {
+      if (/\b\d{10,14}(?:\s+[A-Z])?$/i.test(line)) pending = line;
+      continue;
+    }
+    let name = m[1].trim(), qty = 1;
+    const multi = name.match(/(?:^|\s)(\d{1,4})\s*(?:@|AT|X)\s*\$?\d+[.,]\d{2}(?=\s|$)/i);
+    if (multi) {
+      qty = Number(multi[1]);
+      name = name.replace(multi[0], "").trim();
+    }
+    const id = name.match(/(?:^|\s)(\d{8,14})(?:\s*[A-Z])?$/i);
+    if (id) name = name.slice(0, id.index).trim();
+    if (!textOK(name) || !/[a-zÀ-ÿ]/i.test(name) || !qty) continue;
+    const amount = Number(m[2].slice(0,-3).replace(/[.,]/g,"") + "." + m[2].slice(-2));
+    if (!validPrice(amount) || amount <= 0) continue;
+    const entry = { text: name, amount };
+    if (id) entry.code = id[1];
+    if (qty > 1) entry.qty = qty;
+    items.push(entry);
+  }
+  return items;
+}
+
+// Never manufacture a UPC from a truncated receipt. Suggest a unique local
+// candidate separately and require confirmation before linking a partial code.
+function receiptMatch(line, products) {
+  const exact = line.code ? products.filter((p) => sameCode(p.barcode, line.code)) :
+    products.filter((p) => norm(p.name) === norm(line.text));
+  if (exact.length === 1) return { item: exact[0], confirmed: true };
+  if (!line.code || exact.length) return null;
+  const possible = products.filter((p) => {
+    const upc = gtin(p.barcode);
+    if (upc.length !== 12) return false;
+    const body = upc.slice(0,-1);
+    return [body, "0" + body, body + "0"].includes(line.code);
   });
+  return possible.length === 1 ? { item: possible[0], confirmed: false } : null;
+}
+
+function groupReceipt(lines) {
+  const grouped = new Map();
+  for (const line of lines) {
+    const key = line.code ? "code:" + line.code : "name:" + norm(line.text) + ":" + (line.unit || "pza");
+    const prior = grouped.get(key);
+    if (prior) {
+      prior.qty += line.qty || 1;
+      prior.amount = (cents(prior.amount) + cents(line.amount)) / 100;
+    } else grouped.set(key, { ...line, qty: line.qty || 1 });
+  }
+  return [...grouped.values()];
 }

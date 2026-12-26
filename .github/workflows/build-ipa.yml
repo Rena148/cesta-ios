@@ -122,7 +122,7 @@ jobs:
           gh release create "${{ needs.build-ipa.outputs.tag }}" Cesta.ipa \
             --target "${{ github.sha }}" \
             --title "Cesta ${{ needs.build-ipa.outputs.tag }}" \
-            --notes "Recorte automático de fondos en fotos de catálogo, cámara y galería. En Ajustes puedes recortar las fotos guardadas y conservar los originales. Exporta un respaldo antes de actualizar." \
+            --notes "Lee el código y el precio de una etiqueta en una foto. Revisa tickets de Walmart, registra fecha, sucursal y cantidades y consulta el último precio pagado. Exporta un respaldo antes de actualizar." \
             --latest
 
       - name: Update SideStore source.json
@@ -175,7 +175,7 @@ jobs:
                               "version": os.environ["VERSION"],
                               "buildVersion": build_num,
                               "date": rel_date,
-                              "localizedDescription": f"{tag} · Fotos de productos sin fondo, recorte local automático y opción de restaurar el original.",
+                              "localizedDescription": f"{tag} · Lectura de etiquetas en una foto, tickets de Walmart y precios pagados por fecha y sucursal.",
                               "downloadURL": download_url,
                               "size": size,
                               "sha256": sha,

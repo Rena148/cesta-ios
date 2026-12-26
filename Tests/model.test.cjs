@@ -14,12 +14,13 @@ const {
   prices,
   suggest,
   receiptLines,
+  receiptInfo, receiptMatch, groupReceipt, purchaseTime, localDay,
   photoIDs,
   gtin, sameCode, readProduct, productData, recentOffer, shelfPrices, storeUS,
   clearBorder, usableMask,
 } = Function(
   code +
-    "\nreturn {parseQuantity,upgrade,defaultState,listOf,totals,purchase,prices,suggest,receiptLines,photoIDs,gtin,sameCode,readProduct,productData,recentOffer,shelfPrices,storeUS,clearBorder,usableMask}",
+    "\nreturn {parseQuantity,upgrade,defaultState,listOf,totals,purchase,prices,suggest,receiptLines,receiptInfo,receiptMatch,groupReceipt,purchaseTime,localDay,photoIDs,gtin,sameCode,readProduct,productData,recentOffer,shelfPrices,storeUS,clearBorder,usableMask}",
 )();
 function testPlane() {
   const data = new Uint8ClampedArray(100 * 100 * 4).fill(255);
@@ -130,6 +131,28 @@ test("ticket con coma, miles, total e impuestos", () => {
     { text: "Leche", amount: 28.5 },
     { text: "Café", amount: 1234.56 },
   ]);
+});
+test("ticket Walmart con sucursal, fecha de EE. UU., cantidades y códigos repetidos", () => {
+  const ticket = "Walmart\nST# 01234 OP# 01\nCREAMER 049000042566 F 4.98 N\nCREAMER 049000042566 F 4.98 N\nBREAD 036000291452 F\n2 AT 2.25 4.50 X\nCOUPON 0.35-\nSUBTOTAL 14.11\nTAX 1 0.25\nTOTAL 14.36\nVISA 14.36\n12/23/25 14:53";
+  assert.deepEqual(receiptInfo(ticket), {store:"Walmart #01234", day:"2025-12-23"});
+  assert.deepEqual(groupReceipt(receiptLines(ticket)), [
+    {text:"CREAMER",code:"049000042566",qty:2,amount:9.96},
+    {text:"BREAD",code:"036000291452",qty:2,amount:4.50},
+  ]);
+  assert.deepEqual(receiptLines("TAX1 2.99\nDEBIT TEND 2.99\nCHANGE DUE 2.99\nTOTAL 2.99"), []);
+});
+test("el ticket distingue el UPC exacto de un código parcial sin inventar el último dígito", () => {
+  const item = {name:"CREAMER",barcode:"049000042566"};
+  assert.deepEqual(receiptMatch({code:"0049000042566"},[item]), {item,confirmed:true});
+  assert.deepEqual(receiptMatch({code:"004900004256"},[item]), {item,confirmed:false});
+  assert.equal(receiptMatch({code:"004900004256"},[item,item]),null);
+  assert.equal(receiptMatch({text:"CREAMER",code:"12341234"},[item]),null);
+});
+test("la fecha local del ticket se valida sin cambiar de día al convertirla", () => {
+  assert.equal(purchaseTime("2025-02-29"),null);
+  assert.equal(purchaseTime("2999-12-31"),null);
+  assert.equal(localDay(new Date(purchaseTime("2024-02-29"))), "2024-02-29");
+  assert.equal(receiptInfo("Walmart 02/30/24").day, "");
 });
 test("UPC-A, UPC-E, EAN y GS1 coinciden sin confundir presentaciones", () => {
   const code = "049000042566";

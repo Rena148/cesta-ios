@@ -1,6 +1,6 @@
-# Cesta 2.1 para iPhone y iPad
+# Cesta 2.2 para iPhone y iPad
 
-Cesta organiza listas de compras con fotos, precios y presupuestos en el dispositivo. El proyecto combina SwiftUI, WKWebView y recursos web locales. La versión de código es 2.1.1. La [fuente de SideStore](source.json) describe la última compilación publicada y solo se actualiza después de publicar una IPA nueva.
+Cesta organiza listas de compras con fotos, precios y presupuestos en el dispositivo. El proyecto combina SwiftUI, WKWebView y recursos web locales. La versión de código es 2.2.0. La [fuente de SideStore](source.json) describe la última compilación publicada y solo se actualiza después de publicar una IPA nueva.
 
 ## Usar la app
 
@@ -19,9 +19,9 @@ Cesta organiza listas de compras con fotos, precios y presupuestos en el disposi
    - Comprueba la foto, descripción y presentación. La información puede estar en inglés, faltar o pertenecer a un empaque anterior. Usa **Quitar foto** o **Continuar sin foto** si es necesario. En **Editar detalles** puedes corregir la descripción o usar tu propia imagen.
    - Al guardar, Cesta conserva en el dispositivo una copia de la imagen y la descripción para consultas sin conexión. El respaldo completo incluye ambas. El intercambio de una sola lista excluye fotos y descripciones.
 3. Revisa la tienda de consulta. Cesta reconoce la tienda de la lista y usa Walmart EE. UU. por defecto. La selección en la ficha sirve para consultar y no cambia la tienda de la lista. El buscador abre el sitio de Walmart, Costco, Amazon, Best Buy o Newegg. Para Woot abre una búsqueda en Google limitada a sus ofertas. Se admiten QR con enlaces de producto compatibles y GS1 Digital Link. Un enlace de tienda no siempre contiene un UPC. Cesta solo abre la página al tocar el enlace.
-4. Para capturar el precio local, pulsa **Leer etiqueta**, fotografía de cerca el precio de venta y toca el importe correcto. Comprueba los centavos, la presentación, las promociones y la unidad antes de guardar. El reconocimiento se hace en el dispositivo. También puedes escribir el precio o comprobarlo con el [escáner de Walmart](https://www.walmart.com/cp/check-a-price/8525999) o [Warehouse Tools de Costco](https://www.costco.com/f/-/costco-app).
-5. Los precios web son referencias de la tienda elegida en USD, con fecha de los últimos 30 días. Solo se aplican al pulsar **Usar precio**. Pueden diferir del precio en caja. Las compras anteriores se muestran por separado. Cesta no convierte divisas. Usa listas separadas si compras en distintas monedas.
-6. Pulsa **Agregar a la lista** o **Editar detalles** para revisar la cantidad y la sección. Volver a escanear un artículo que ya está en la lista permite revisarlo sin duplicarlo ni desmarcarlo.
+4. Para leer el precio y el código en una sola foto, elige **Escanear → Etiqueta · código y precio**. Encuadra la etiqueta completa del estante. Toca el precio de venta del envase y comprueba los centavos, la presentación y las promociones. Si la etiqueta solo contiene un código interno, revisa o escribe el nombre. Si ya escaneaste el envase, pulsa **Leer etiqueta** en su ficha o escribe el precio. El reconocimiento se hace en el dispositivo.
+5. El UPC identifica el artículo. Para consultar precios locales puedes usar el [escáner de Walmart](https://www.walmart.com/cp/check-a-price/8525999) o [Warehouse Tools de Costco](https://www.costco.com/f/-/costco-app). Las ofertas web de los últimos 30 días y los precios pagados en otras compras son referencias que pueden diferir del importe en caja. **Usar como estimado** permite reutilizar el precio anterior. Cesta no convierte divisas.
+6. Confirma la cantidad y elige **Poner en el carrito** o **Agregar a la lista**. Al finalizar la compra revisa sucursal, fecha, cantidades y totales. Puedes usar el ticket en lugar de finalizar el carrito. Guarda cada compra una sola vez.
 
 ## Fotos sin fondo
 
@@ -33,7 +33,9 @@ Toca un producto para **Ver original** o **Restaurar** y guarda los cambios. Ces
 
 ## Cámara, voz y Atajos
 
-**Ticket** reconoce texto con Vision. Revisa las líneas y los precios antes de añadirlos al carrito, en especial descuentos y productos a granel. Para leer un ticket, cada línea debe terminar con un total de dos decimales.
+En **Modo supermercado → Ticket**, toma o elige una foto que incluya el texto completo del recibo, con sucursal, artículos, subtotal y fecha. Vision reconoce el texto en el dispositivo. También puedes pegarlo o corregirlo. Cada artículo debe incluir un importe con dos decimales. Cesta intenta leer la sucursal y la fecha de Walmart EE. UU. y agrupa artículos repetidos.
+
+Pulsa **Revisar compra**. Confirma los vínculos con tus productos para conservar fotos y códigos. Puedes corregir nombres nuevos, omitir líneas y ajustar cantidades y totales. Revisa el subtotal, en especial los descuentos y las compras a granel. Los impuestos y pagos quedan fuera del cálculo. **Guardar compra** registra en el historial solo los artículos seleccionados del ticket y conserva los demás en el carrito.
 
 **Dictar** solicita acceso al micrófono y usa reconocimiento local en español de México en equipos compatibles. Revisa el texto y pulsa Añadir. Si el reconocimiento local no está disponible, puedes escribir. En iOS 16 o posterior busca la acción **Añadir a la lista de compras** en Atajos o di «Añadir un producto a Cesta» para abrir la app con el producto.
 
