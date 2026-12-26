@@ -17,13 +17,13 @@
       "category": "lifestyle",
       "versions": [
         {
-          "version": "2.4.0",
-          "buildVersion": "12",
-          "date": "2026-12-26T07:06:52Z",
-          "localizedDescription": "v2.4.0-build.12 · Abreviaturas de Walmart, sugerencias por nivel de confianza, catálogo personal y avisos con esquinas más rectas.",
-          "downloadURL": "https://github.com/Rena148/cesta-ios/releases/download/v2.4.0-build.12/Cesta.ipa",
-          "size": 8827650,
-          "sha256": "d7b3b55cb3811febfddbe40fc56e69d91c08ea579c7caae2d9115cc6460a49fe",
+          "version": "2.4.1",
+          "buildVersion": "13",
+          "date": "2026-12-26T07:56:01Z",
+          "localizedDescription": "v2.4.1-build.13 · Correcciones en la lectura de tickets familiares, la comparación de precios por presentación y las cantidades a granel.",
+          "downloadURL": "https://github.com/Rena148/cesta-ios/releases/download/v2.4.1-build.13/Cesta.ipa",
+          "size": 8828303,
+          "sha256": "b13a65e252e79ae0bb2793ac33ec7ae94880ba62e1ee19aee3b1a248870e316e",
           "minOSVersion": "15.0"
         }
       ],
