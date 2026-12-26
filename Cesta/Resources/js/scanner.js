@@ -147,6 +147,55 @@ async function lookupProduct(code, active, preview, needsPhoto) {
   return result;
 }
 
+function applyCatalogPhoto(item, remote) {
+  if (item.photoType === "custom" || !remote?.photo) return;
+  const key = uid("catalog");
+  customPhotos.set(key, remote.photo);
+  if (remote.cutout) attachCutout(item, remote.cutout, key);
+  else Object.assign(item, { photoType: "custom", photoRef: key, origPhotoRef: null,
+    photoFit: "original", bgCutout: false, hasAlpha: false });
+}
+
+// Work on copies only. Do not send the receipt, store, names or omitted rows.
+async function receiptProducts(items, online, status, stop) {
+  const pending = [], results = new Map();
+  const local = [...catalog(), ...state.history.flatMap((h) => h.items)];
+  for (const item of items) {
+    const code = gtin(item.barcode);
+    if (!code) continue;
+    const same = local.filter((i) => sameCode(i.barcode, code));
+    const photo = same.find((i) => i.photoType === "custom");
+    if (photo && item.photoType !== "custom") Object.assign(item, photoAttributes(photo));
+    item.description ||= same.find((i) => i.description)?.description || "";
+    if (online && (!item.description || item.photoType !== "custom")) pending.push(item);
+  }
+  if (!pending.length) return;
+  let cancelled = false, release;
+  const cancel = new Promise((resolve) => { release = () => { cancelled = true; resolve(); }; });
+  const active = () => !cancelled && scanOpen(status);
+  const timeout = setTimeout(release, 30000);
+  stop.hidden = false;
+  stop.onclick = release;
+  try {
+    for (const [n, item] of pending.entries()) {
+      if (!active()) break;
+      status.textContent = "Buscando fotos y descripciones · " + (n + 1) + " de " + pending.length;
+      const remote = await Promise.race([cancel,
+        lookupProduct(gtin(item.barcode), active, () => {}, item.photoType !== "custom").catch(() => null)]);
+      if (remote && active()) results.set(item, remote);
+    }
+  } finally {
+    clearTimeout(timeout);
+    stop.hidden = true;
+    release();
+  }
+  if (!scanOpen(status)) return;
+  for (const [item, remote] of results) {
+    item.description ||= remote.description || remote.name;
+    applyCatalogPhoto(item, remote);
+  }
+}
+
 function reviewProduct(product, auto) {
   const { code } = product;
   const editor = draftItem;
@@ -380,11 +429,7 @@ function reviewProduct(product, auto) {
     if (ownPhoto && ownPhoto !== draftItem && draftItem.photoType !== "custom") {
       Object.assign(draftItem, photoAttributes(ownPhoto));
     } else if (!stopped && remote?.photo && !ownPhoto && draftItem.photoType !== "custom") {
-      const key = uid("catalog");
-      customPhotos.set(key, remote.photo);
-      if (remote.cutout) attachCutout(draftItem, remote.cutout, key);
-      else Object.assign(draftItem, { photoType: "custom", photoRef: key, origPhotoRef: null,
-        photoFit: "original", bgCutout: false, hasAlpha: false });
+      applyCatalogPhoto(draftItem, remote);
     }
     $("fName").value = field.value.trim();
     $("fPrice").value = amount.value;

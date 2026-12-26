@@ -35,7 +35,7 @@ final class ProductLookup: NSObject, URLSessionTaskDelegate {
               let url = endpoint(provider, code: code) else { reply(nil, "Código no válido"); return }
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Cesta/2.2.0 (https://github.com/Rena148/cesta-ios)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Cesta/2.3.0 (https://github.com/Rena148/cesta-ios)", forHTTPHeaderField: "User-Agent")
         session.dataTask(with: request) { data, response, error in
             let status = (response as? HTTPURLResponse)?.statusCode
             var result: JSONObject?

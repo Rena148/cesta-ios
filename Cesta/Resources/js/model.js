@@ -92,7 +92,7 @@ function validateProduct(i) {
 }
 function photoIDs(s) {
   const keys = new Set();
-  for (const l of s.lists)
+  for (const l of [...s.lists, ...s.history])
     for (const i of l.items) {
       if (i.photoType === "custom") keys.add(i.photoRef);
       if (i.origPhotoRef) keys.add(i.origPhotoRef);
@@ -153,7 +153,11 @@ function upgrade(input, photos = {}) {
         validID(h.listId),
     );
     uniqueRows(h.items);
-    h.items.forEach(validateProduct);
+    for (const i of h.items) {
+      validateProduct(i);
+      if (i.photoType !== "custom") i.origPhotoRef = null;
+      if (i.photoType === "builtin") requireValid(hasKey(BUILTIN_PHOTOS, i.photoRef));
+    }
     requireValid(h.total === h.items.reduce((a, i) => a + lineCost(i), 0));
   }
   for (const id of photoIDs(s)) {
@@ -181,10 +185,7 @@ function upgrade(input, photos = {}) {
 function purchase(list, store, id, date = Date.now()) {
   const items = live(list)
     .filter((i) => i.checked)
-    .map((i) => {
-      const { photoRef, origPhotoRef, ...entry } = i;
-      return { ...entry, photoType: "emoji" };
-    });
+    .map((i) => ({ ...i }));
   requireValid(items.length);
   const total = items.reduce((a, i) => a + lineCost(i), 0);
   return { id, date, name: list.name, listId: list.id, store: store.trim() || "Sin tienda", items, total };
@@ -316,7 +317,25 @@ function receiptMatch(line, products) {
     const body = upc.slice(0,-1);
     return [body, "0" + body, body + "0"].includes(line.code);
   });
-  return possible.length === 1 ? { item: possible[0], confirmed: false } : null;
+  if (possible.length === 1) return { item: possible[0], confirmed: false };
+  const named = products.filter((p) => !p.barcode && norm(p.name) === norm(line.text));
+  return !possible.length && named.length === 1 ? { item: named[0], confirmed: false } : null;
+}
+
+const isWalmart = (store) => /\bwal[\s-]?mart\b/i.test(store);
+function personalWalmart(history) {
+  return history.filter((h) => isWalmart(h.store) && (!h.fromReceipt || h.listOnly === true));
+}
+
+function purchaseCount(items) {
+  const units = new Map();
+  for (const item of items) units.set(item.unit, (units.get(item.unit) || 0) + item.qty);
+  return { count: items.length, units: [...units] };
+}
+
+function receiptShare(line, item) {
+  const qty = item && item.unit === (line.unit || "pza") ? Math.min(item.qty, line.qty) : line.qty;
+  return { qty, amount: Math.round(cents(line.amount) * qty / line.qty) / 100 };
 }
 
 function groupReceipt(lines) {

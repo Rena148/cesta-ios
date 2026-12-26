@@ -263,6 +263,34 @@ summary,
 .purchase-row .input[hidden] {
   display: none;
 }
+#includedRows, #excludedRows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+#includedRows:empty, #ticketProgress:empty, #skipCatalog[hidden], #excluded[hidden],
+.purchase-row.omitted .line, .purchase-row.omitted small:last-child {
+  display: none;
+}
+#excludedRows { margin-top: 10px; }
+.purchase-row.omitted { padding: 10px; background: var(--surface); }
+.pop label.receipt-toggle {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.receipt-toggle input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}
+.visit summary small { display: block; margin-top: 5px; }
+.visit .line > img { width: 52px; height: 60px; object-fit: contain; flex: none; }
+.visit .copy { flex: 1; overflow-wrap: anywhere; }
+.visit .copy small { white-space: normal; }
+#sum { font-weight: 600; }
 .purchase-row small:last-child, #lastPaid {
   color: var(--accent);
 }

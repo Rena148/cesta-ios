@@ -74,7 +74,7 @@ function installSnapshot({ next, photos }, fromDisk = false) {
     customPhotos.set(key, photos[old]);
     if (fromDisk && native) storedPhotos.add(key);
   }
-  for (const list of next.lists)
+  for (const list of [...next.lists, ...next.history])
     for (const i of list.items) {
       if (i.photoType === "custom") i.photoRef = ids.get(i.photoRef);
       if (i.origPhotoRef) i.origPhotoRef = ids.get(i.origPhotoRef);

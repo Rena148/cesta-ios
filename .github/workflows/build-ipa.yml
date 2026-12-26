@@ -122,7 +122,7 @@ jobs:
           gh release create "${{ needs.build-ipa.outputs.tag }}" Cesta.ipa \
             --target "${{ github.sha }}" \
             --title "Cesta ${{ needs.build-ipa.outputs.tag }}" \
-            --notes "Lee el código y el precio de una etiqueta en una foto. Revisa tickets de Walmart, registra fecha, sucursal y cantidades y consulta el último precio pagado. Exporta un respaldo antes de actualizar." \
+            --notes "En tickets familiares, Solo mi lista separa tus artículos y calcula tu parte. Busca fotos y descripciones por código al guardar y revisa cantidades, fechas y gastos en Mi Walmart. Exporta un respaldo antes de actualizar." \
             --latest
 
       - name: Update SideStore source.json
@@ -175,7 +175,7 @@ jobs:
                               "version": os.environ["VERSION"],
                               "buildVersion": build_num,
                               "date": rel_date,
-                              "localizedDescription": f"{tag} · Lectura de etiquetas en una foto, tickets de Walmart y precios pagados por fecha y sucursal.",
+                              "localizedDescription": f"{tag} · Tickets familiares, fotos y descripciones por código e historial personal de Walmart.",
                               "downloadURL": download_url,
                               "size": size,
                               "sha256": sha,

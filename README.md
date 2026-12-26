@@ -1,6 +1,6 @@
-# Cesta 2.2 para iPhone y iPad
+# Cesta 2.3 para iPhone y iPad
 
-Cesta organiza listas de compras con fotos, precios y presupuestos en el dispositivo. El proyecto combina SwiftUI, WKWebView y recursos web locales. La versión de código es 2.2.0. La [fuente de SideStore](source.json) describe la última compilación publicada y solo se actualiza después de publicar una IPA nueva.
+Cesta organiza listas de compras con fotos, precios y presupuestos en el dispositivo. El proyecto combina SwiftUI, WKWebView y recursos web locales. La versión de código es 2.3.0. La [fuente de SideStore](source.json) describe la última compilación publicada y solo se actualiza después de publicar una IPA nueva.
 
 ## Usar la app
 
@@ -35,7 +35,11 @@ Toca un producto para **Ver original** o **Restaurar** y guarda los cambios. Ces
 
 En **Modo supermercado → Ticket**, toma o elige una foto que incluya el texto completo del recibo, con sucursal, artículos, subtotal y fecha. Vision reconoce el texto en el dispositivo. También puedes pegarlo o corregirlo. Cada artículo debe incluir un importe con dos decimales. Cesta intenta leer la sucursal y la fecha de Walmart EE. UU. y agrupa artículos repetidos.
 
-Pulsa **Revisar compra**. Confirma los vínculos con tus productos para conservar fotos y códigos. Puedes corregir nombres nuevos, omitir líneas y ajustar cantidades y totales. Revisa el subtotal, en especial los descuentos y las compras a granel. Los impuestos y pagos quedan fuera del cálculo. **Guardar compra** registra en el historial solo los artículos seleccionados del ticket y conserva los demás en el carrito.
+**Solo mi lista** está activado por defecto para los tickets familiares. Elige una lista con tus artículos antes de abrir el ticket. Pulsa **Revisar compra**. Revisa las coincidencias y abre **Fuera de mi compra** para vincular los artículos con nombres abreviados o códigos incompletos. Si el ticket incluye más unidades de las previstas, Cesta propone tu cantidad y reparte el importe proporcionalmente. Comprueba el reparto, los descuentos y los productos a granel. Los impuestos y pagos quedan fuera del cálculo. **Guardar mi compra** registra tu parte y conserva los demás artículos en la lista. Para registrar el ticket completo, desactiva el filtro antes de revisarlo.
+
+**Buscar fotos y descripciones al guardar** usa los códigos válidos de los productos elegidos. Cesta reutiliza fotos y descripciones locales y puede consultar UPCitemdb y Open Food Facts para completar los datos que falten. Puedes desactivar la consulta o pulsar **Guardar sin esperar**. Si faltan datos, escanear el envase al preparar la lista facilita la identificación. El reconocimiento del ticket y el filtro funcionan sin conexión.
+
+En **Inicio → Ver historial → Mi Walmart** aparecen los tickets guardados con **Solo mi lista** y las compras finalizadas desde el carrito con Walmart como tienda. Puedes ver los totales por mes y por visita, la fecha, sucursal, productos, cantidades por unidad y precios. Los tickets anteriores a la versión 2.3 y los guardados sin filtro siguen en **Todas**. Las nuevas compras conservan las imágenes y descripciones en el historial aunque retires el producto de la lista.
 
 **Dictar** solicita acceso al micrófono y usa reconocimiento local en español de México en equipos compatibles. Revisa el texto y pulsa Añadir. Si el reconocimiento local no está disponible, puedes escribir. En iOS 16 o posterior busca la acción **Añadir a la lista de compras** en Atajos o di «Añadir un producto a Cesta» para abrir la app con el producto.
 

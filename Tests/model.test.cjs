@@ -14,13 +14,13 @@ const {
   prices,
   suggest,
   receiptLines,
-  receiptInfo, receiptMatch, groupReceipt, purchaseTime, localDay,
+  receiptInfo, receiptMatch, groupReceipt, purchaseTime, localDay, personalWalmart, receiptShare, purchaseCount,
   photoIDs,
   gtin, sameCode, readProduct, productData, recentOffer, shelfPrices, storeUS,
   clearBorder, usableMask,
 } = Function(
   code +
-    "\nreturn {parseQuantity,upgrade,defaultState,listOf,totals,purchase,prices,suggest,receiptLines,receiptInfo,receiptMatch,groupReceipt,purchaseTime,localDay,photoIDs,gtin,sameCode,readProduct,productData,recentOffer,shelfPrices,storeUS,clearBorder,usableMask}",
+    "\nreturn {parseQuantity,upgrade,defaultState,listOf,totals,purchase,prices,suggest,receiptLines,receiptInfo,receiptMatch,groupReceipt,purchaseTime,localDay,photoIDs,gtin,sameCode,readProduct,productData,recentOffer,shelfPrices,storeUS,clearBorder,usableMask,personalWalmart,receiptShare,purchaseCount}",
 )();
 function testPlane() {
   const data = new Uint8ClampedArray(100 * 100 * 4).fill(255);
@@ -147,6 +147,16 @@ test("el ticket distingue el UPC exacto de un código parcial sin inventar el ú
   assert.deepEqual(receiptMatch({code:"004900004256"},[item]), {item,confirmed:false});
   assert.equal(receiptMatch({code:"004900004256"},[item,item]),null);
   assert.equal(receiptMatch({text:"CREAMER",code:"12341234"},[item]),null);
+});
+test("solo compras de lista en Walmart, sin tickets familiares ni tiendas ajenas", () => {
+  const a = {store:"Walmart #1520",fromReceipt:true,listOnly:true};
+  const b = {store:"Wal-Mart US"};
+  assert.deepEqual(personalWalmart([a,{...a,store:"Costco"},b,{...a,listOnly:false},
+    {store:"Walmart",fromReceipt:true},{store:"Sin tienda"}]),[a,b]);
+  assert.deepEqual(receiptShare({qty:3,amount:10},{qty:1,unit:"pza"}),{qty:1,amount:3.33});
+  assert.deepEqual(receiptShare({qty:1,amount:4},{qty:5,unit:"pza"}),{qty:1,amount:4});
+  assert.deepEqual(purchaseCount([{qty:3,unit:"pza"},{qty:1.5,unit:"kg"},{qty:2,unit:"pza"}]),
+    {count:3,units:[["pza",5],["kg",1.5]]});
 });
 test("la fecha local del ticket se valida sin cambiar de día al convertirla", () => {
   assert.equal(purchaseTime("2025-02-29"),null);

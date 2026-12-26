@@ -232,16 +232,17 @@ function checkout(ticket = null) {
   }));
   if (!rows.length) return showToast("Primero marca los productos del carrito");
   const store = ticket?.store || list.store || (/wal[\s-]?mart|costco/i.test(list.name) ? list.name : "");
-  const choices = receipt ? [...list.items].sort((a,b) => Number(b.inList) - Number(a.inList)) : [];
+  const personal = !!ticket?.listOnly;
+  const choices = personal ? live(list) : receipt ? [...list.items].sort((a,b) => Number(b.inList) - Number(a.inList)) : [];
   const links = rows.map((r) => receipt ? receiptMatch(r, choices) : null);
   function receiptLink(r, n) {
     const match = links[n];
     const options = choices.map((item, index) =>
       `<option value="${index}" ${match?.confirmed && match.item === item ? "selected" : ""}>${esc(item.name)}${item.barcode ? " · " + esc(item.barcode) : ""}</option>`).join("");
-    return `<small>${esc(r.text)}${r.code ? " · " + esc(r.code) : ""}</small>
+    return `<small>${esc(r.text)}${r.code ? " · " + esc(r.code) : ""} · ${esc(formatQty(r.qty, r.unit || "pza"))} · ${cash(cents(r.amount))}</small>
       ${match && !match.confirmed ? `<button type="button" class="text-action" data-suggest="${n}">Vincular con ${esc(match.item.name)}</button>` : ""}
       <select class="input" id="match${n}" aria-label="Producto del ticket ${n+1}">
-        <option value="">Producto nuevo</option>${options}<option value="skip">Omitir esta línea</option>
+        ${personal ? "" : '<option value="">Producto nuevo</option>'}${options}<option value="skip" ${personal && !match?.confirmed ? "selected" : ""}>Omitir esta línea</option>
       </select><input class="input" id="title${n}" aria-label="Nombre ${n+1}" maxlength="120" value="${esc(r.text)}">`;
   }
   popup(
@@ -250,22 +251,29 @@ function checkout(ticket = null) {
       <label>Tienda y sucursal<input class="input" id="checkoutStore" maxlength="55" value="${esc(store)}" placeholder="Walmart #1234"></label>
       <label>Fecha de compra<input class="input" type="date" required id="checkoutDate" min="1900-01-01" max="${localDay()}" value="${ticket?.day || localDay()}"></label>
     </div>
-    <small>${receipt ? "Confirma los productos y sus cantidades. Solo se guardarán las líneas de este ticket. Vincula un artículo a tu lista para conservar su foto y código." : "Revisa lo que pagaste por cada renglón, incluidos los productos ocultos por filtros."}</small>
-    ${rows.map((r,n) => `<div class="purchase-row">
+    <small>${personal ? "Solo mi lista · " + esc(list.name) + ". Revisa tu cantidad y tu parte del precio. Si compartiste un producto, ajusta las unidades o el importe." : receipt ? "Confirma los productos y sus cantidades. Vincula un artículo a tu lista para conservar su foto y código." : "Revisa lo que pagaste por cada renglón, incluidos los productos ocultos por filtros."}</small>
+    <div id="includedRows">
+    ${rows.map((r,n) => `<div class="purchase-row" id="purchase${n}">
       ${receipt ? receiptLink(r,n) : `<strong>${esc(r.text)}</strong>`}
       <div class="line">
         <label><span id="unit${n}">Cantidad</span><input class="input" id="qty${n}" type="number" min="0.001" max="1000000" step="any" required inputmode="decimal" value="${r.qty}"></label>
         <label>Total pagado ($)<input class="input" id="cost${n}" type="number" min="0" max="999999999" step="0.01" inputmode="decimal" placeholder="Sin precio" value="${r.amount || ""}"></label>
       </div>
-      <small id="each${n}"></small></div>`).join("")}
+      <small id="each${n}"></small></div>`).join("")}</div>
+    ${personal ? '<details id="excluded"><summary id="excludedCount"></summary><small>Si algo es tuyo, elige su producto en la lista. Los demás se quedan fuera.</small><div id="excludedRows"></div></details>' : ""}
     <p id="sum" aria-live="polite"></p>
+    ${receipt && native ? `<label class="receipt-toggle"><input type="checkbox" id="ticketCatalog" ${ticket.online ? "checked" : ""}>Buscar fotos y descripciones al guardar</label>
+      <small>Solo se consultan los códigos válidos seleccionados en UPCitemdb y Open Food Facts. El ticket se queda en el dispositivo.</small>` : ""}
     ${receipt ? '<button class="secondary-btn" id="backTicket">Corregir lectura</button>' : ""}
-    <button id="finish" class="primary-btn">Guardar compra</button>`,
+    <button id="finish" class="primary-btn">${personal ? "Guardar mi compra" : "Guardar compra"}</button>
+    <small id="ticketProgress" role="status"></small>
+    <button id="skipCatalog" class="secondary-btn" hidden>Guardar sin esperar</button>`,
   );
   const linked = (n) => receipt ? choices[$("match"+n).value] : rows[n].item;
   const skipped = (n) => receipt && $("match"+n).value === "skip";
   function update() {
-    let total = 0, missing = 0;
+    let total = 0, missing = 0, omitted = 0;
+    const selected = [];
     rows.forEach((r,n) => {
       const item = linked(n), skip = skipped(n), unit = item?.unit || r.unit || "pza";
       const qty = $("qty"+n), cost = $("cost"+n);
@@ -274,15 +282,31 @@ function checkout(ticket = null) {
       $("unit"+n).textContent = "Cantidad · " + unit;
       $("each"+n).textContent = !skip && +cost.value && +qty.value > 0 ?
         cash(Math.round(cents(cost.value) / +qty.value)) + " por " + unit : "";
-      if (skip) return;
+      if (personal) {
+        const group = $(skip ? "excludedRows" : "includedRows"), card = $("purchase"+n);
+        if (card.parentElement !== group) group.append(card);
+        card.classList.toggle("omitted", skip);
+      }
+      if (skip) { omitted++; return; }
+      selected.push({ qty: +qty.value, unit });
       total += cents(cost.value);
       if (!+cost.value) missing++;
     });
-    $("sum").textContent = "Productos " + cash(total) + " · " + missing + " sin precio";
+    if (personal) {
+      $("excluded").hidden = !omitted;
+      $("excludedCount").textContent = "Fuera de mi compra · " + omitted;
+      $("finish").disabled = !selected.length;
+      $("sum").textContent = selected.length ? "Mi parte · " + cash(total) + " · " + countLabel(selected) :
+        "Sin coincidencias. Abre «Fuera de mi compra» para vincular tus productos o vuelve a corregir la lectura.";
+    } else $("sum").textContent = "Productos " + cash(total) + " · " + missing + " sin precio";
     if (printedSubtotal !== null) {
-      $("sum").textContent += printedSubtotal === total ? " · Coincide con el subtotal" :
+      const full = rows.reduce((sum, r) => sum + cents(r.amount), 0);
+      const split = personal && (omitted || rows.some((r,n) => +$("qty"+n).value !== r.qty));
+      if (split) $("sum").textContent += " · Subtotal familiar " + cash(printedSubtotal) +
+        (full !== printedSubtotal ? ". Revisa la lectura y los descuentos del ticket." : "");
+      else $("sum").textContent += printedSubtotal === total ? " · Coincide con el subtotal" :
         ". El ticket indica " + cash(printedSubtotal) + " de subtotal. Revisa las líneas y descuentos.";
-      $("sum").style.color = printedSubtotal === total ? "var(--accent)" : "var(--amber)";
+      $("sum").style.color = printedSubtotal === (split ? full : total) ? "var(--accent)" : "var(--amber)";
     }
   }
   rows.forEach((r,n) => {
@@ -290,18 +314,30 @@ function checkout(ticket = null) {
     let edited = false;
     cost.oninput = () => { edited = true; update(); };
     $("qty"+n).oninput = () => {
+      if (personal && !edited)
+        cost.value = Math.round(cents(r.amount) * +$("qty"+n).value / r.qty) / 100 || "";
       if (!receipt && !edited && r.item.priceMode === "unit" && r.item.price)
         cost.value = cents(r.item.price * +$("qty"+n).value) / 100 || "";
       update();
     };
-    if (receipt) $("match"+n).onchange = update;
+    if (receipt) {
+      const select = $("match"+n);
+      function setShare() {
+        const share = receiptShare(r, linked(n));
+        $("qty"+n).value = share.qty;
+        cost.value = share.amount;
+        edited = false;
+      }
+      if (personal) setShare();
+      select.onchange = () => { if (personal) setShare(); update(); };
+    }
   });
   if (receipt) {
-    $("backTicket").onclick = () => receiptReview(ticket.text);
+    $("backTicket").onclick = () => receiptReview(ticket.text, personal, $("ticketCatalog")?.checked);
     document.querySelectorAll("[data-suggest]").forEach((b) => b.onclick = () => {
       const n = b.dataset.suggest;
       $("match"+n).value = String(choices.indexOf(links[n].item));
-      update();
+      $("match"+n).onchange();
     });
   }
   update();
@@ -316,7 +352,7 @@ function checkout(ticket = null) {
         return showToast("Revisa las cantidades y los totales");
       const source = linked(n);
       let item;
-      if (source) item = { ...source };
+      if (source) item = { ...source, barcode: source.barcode || gtin(r.code) };
       else {
         const name = $("title"+n).value.trim();
         if (!textOK(name)) return showToast("Revisa el nombre del producto");
@@ -336,8 +372,14 @@ function checkout(ticket = null) {
     }
     if (!bought.length) return showToast("Selecciona al menos un producto");
     const branch = $("checkoutStore").value.trim();
+    if (receipt) {
+      const progress = $("ticketProgress");
+      $("popup").querySelectorAll("input, select, button:not([data-action=close]):not(#skipCatalog)").forEach((el) => el.disabled = true);
+      await receiptProducts(bought, $("ticketCatalog")?.checked, progress, $("skipCatalog"));
+      if (!scanOpen(progress) || currentList() !== list) return;
+    }
     const h = purchase({ ...list, items: bought }, branch, uid("purchase"), date);
-    if (receipt) h.fromReceipt = true;
+    if (receipt) Object.assign(h, { fromReceipt: true, listOnly: personal });
     list.store = branch;
     state.history.unshift(h);
     state.history.sort((a,b) => b.date - a.date);
@@ -357,8 +399,14 @@ function checkout(ticket = null) {
       showToast("Compra guardada · " + cash(h.total), "Historial", historyView);
   };
 }
-function historyView() {
-  const all = state.history,
+function countLabel(items) {
+  const { count, units } = purchaseCount(items);
+  return count + (count === 1 ? " producto" : " productos") + (count ? " · " : "") +
+    units.map(([unit, qty]) => formatQty(qty, unit)).join(" + ");
+}
+function historyView(personal = false) {
+  $("toast").classList.remove("show");
+  const all = personal ? personalWalmart(state.history) : state.history,
     month = (d) => new Date(d).toLocaleDateString("es-MX", { month: "long", year: "numeric" });
   const periods = new Map();
   for (const h of all) {
@@ -380,23 +428,31 @@ function historyView() {
     .join("");
   popup(
     "Historial",
-    `${actions("compare", "Comparar precios por tienda")}<div class="budget">${row("Este mes", `<b>${cash(total)}</b>`)}
-    ${all.length >= 2 ? row("Cambio frente a la compra anterior", cash(all[0].total - all[1].total)) : ""}</div>
+    `<div class="scan-pair"><button id="allHistory" class="${personal ? "secondary" : "primary"}-btn">Todas</button>
+    <button id="myWalmart" class="${personal ? "primary" : "secondary"}-btn">Mi Walmart</button></div>
+    ${personal ? "<small>Compras de Walmart finalizadas desde tus listas y tickets guardados con «Solo mi lista».</small>" : actions("compare", "Comparar precios por tienda")}
+    <div class="budget">${row("Este mes", `<b>${cash(total)}</b>`)}
+    ${personal ? row(all.length + (all.length === 1 ? " compra" : " compras") + " en total", "<b>" + cash(all.reduce((s,h) => s+h.total, 0)) + "</b>") : ""}
+    ${all.length >= 2 ? row("<span>Frente a la compra anterior</span>", "<b>" + cash(all[0].total - all[1].total) + "</b>") : ""}</div>
     ${breakdown ? `<details><summary>Gastos por mes y tienda</summary>${breakdown}</details>` : ""}
     ${
       all
         .map(
           (
             h,
-          ) => `<details class="visit"><summary>${esc(h.store)} · ${cash(h.total)}<small>${dateLabel(h.date)} · ${esc(h.name)}${h.fromReceipt ? " · Ticket" : ""}</small></summary>
-      ${h.items.map((i) => row(label(esc(i.name), esc(formatQty(i.qty, i.unit)) +
+          ) => `<details class="visit"><summary>${esc(h.store)} · ${cash(h.total)}<small>${dateLabel(h.date)} · ${esc(h.name)}${h.fromReceipt ? " · Ticket" : ""}</small>
+      <small>${esc(countLabel(h.items))}${h.items.some((i) => !i.price) ? " · Faltan precios" : ""}</small></summary>
+      ${h.items.map((i) => row(getItemPhotoSrc(i) ? renderMedia(i, getSection(i.sectionId)) : "", label(esc(i.name), esc(formatQty(i.qty, i.unit)) +
         (i.price ? " · " + cash(Math.round(lineCost(i)/i.qty)) + " por " + esc(i.unit) : "") +
-        (i.barcode ? " · " + esc(i.barcode) : "")), i.price ? cash(lineCost(i)) : "Sin precio")).join("")}
+        (i.barcode ? " · " + esc(i.barcode) : "") +
+        (i.description ? "<br>" + esc(i.description) : "")), i.price ? cash(lineCost(i)) : "Sin precio")).join("")}
       <button class="secondary-btn" data-repeat="${h.id}">Repetir en ${esc(currentList().name)}</button></details>`,
         )
         .join("") || "<p>Aún no hay compras registradas.</p>"
     }`,
   );
+  $("myWalmart").onclick = () => historyView(true);
+  $("allHistory").onclick = () => historyView(false);
 }
 function showPrices() {
   const data = prices(state.history, { ...draftItem, name: $("fName").value, barcode: $("barcode").value });
@@ -597,23 +653,29 @@ function capture(op, onResult, input = $("visionInput")) {
   };
   input.click();
 }
-function receiptReview(text = "") {
+function receiptReview(text = "", listOnly, online) {
   popup("Revisar ticket",
     `<p>Fotografía el texto completo, con tienda, productos e importes. También puedes usar una captura o escribir las líneas.</p>
     ${native ? '<div class="scan-pair"><button class="secondary-btn" id="receiptCamera">Tomar foto</button><button class="secondary-btn" id="receiptFile">Elegir foto</button></div>' : ""}
     <textarea class="input" id="ticket" rows="8" placeholder="CREMA 4.98&#10;PAN 2.50">${esc(text)}</textarea>
     <small>Revisa el subtotal de productos. Los impuestos, cupones y pagos se excluyen. Corrige los descuentos o artículos a granel antes de guardar.</small>
+    <label class="receipt-toggle"><input type="checkbox" id="onlyList">Solo mi lista · ${esc(currentList().name)}</label>
+    <small>En un ticket familiar solo se incluirán los productos vinculados a tu lista activa.</small>
     <p id="preview" aria-live="polite"></p><button class="primary-btn" id="accept">Revisar compra</button>`);
   const ticket = $("ticket");
+  const scope = $("onlyList");
+  scope.onchange = () => { listOnly = scope.checked; };
+  try { online ??= localStorage.getItem("cesta-online-products") !== "off"; } catch {}
   const review = () => groupReceipt(receiptLines(ticket.value).map((line) => {
     if (line.code || line.qty) return line;
     const parsed = parseQuantity(line.text);
     return { ...line, text: parsed.text, unit: parsed.unit, qty: parsed.qty };
   }));
   ticket.oninput = () => {
+    scope.checked = listOnly ?? true;
     const rows = review();
     $("preview").textContent = rows.length ?
-      rows.length + " productos · " + cash(rows.reduce((a,r) => a + cents(r.amount), 0)) : "Sin importes reconocidos";
+      "Ticket completo · " + rows.length + " productos · " + cash(rows.reduce((a,r) => a + cents(r.amount), 0)) : "Sin importes reconocidos";
   };
   ticket.oninput();
   if (native) {
@@ -628,7 +690,7 @@ function receiptReview(text = "") {
   $("accept").onclick = () => {
     const rows = review();
     if (!rows.length) return showToast("Revisa el texto");
-    checkout({ ...receiptInfo(ticket.value), rows, text: ticket.value });
+    checkout({ ...receiptInfo(ticket.value), rows, text: ticket.value, listOnly: scope.checked, online });
   };
 }
 $("readCode").onclick = () => scanMenu();
