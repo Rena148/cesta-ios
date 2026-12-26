@@ -1,6 +1,6 @@
 # Cesta 2.4 para iPhone y iPad
 
-Cesta organiza listas de compras con fotos, precios y presupuestos en el dispositivo. El proyecto combina SwiftUI, WKWebView y recursos web locales. La versión de código es 2.4.0. La [fuente de SideStore](source.json) describe la última compilación publicada y solo se actualiza después de publicar una IPA nueva.
+Cesta organiza listas de compras con fotos, precios y presupuestos en el dispositivo. El proyecto combina SwiftUI, WKWebView y recursos web locales. La versión de código es 2.4.1. La [fuente de SideStore](source.json) describe la última compilación publicada y solo se actualiza después de publicar una IPA nueva.
 
 ## Usar la app
 
@@ -33,6 +33,8 @@ En **Inicio → Mi catálogo** puedes buscar tus listas y compras por nombre, ab
 4. Puedes añadir nombres del ticket u olvidarlos desde la ficha. Si dos presentaciones comparten una abreviatura, revisa cuál compraste. Un código válido incompatible requiere corregir el texto o elegir otra ficha. Un nombre aprendido sirve para reconocer el artículo, mientras que la descarga de fotos requiere un código válido.
 
 Las abreviaturas de Walmart y las etiquetas de presentación se guardan localmente, se incluyen en el respaldo completo y quedan fuera de las listas compartidas. El aprendizaje funciona sin conexión. No se deducen abreviaturas a partir de tickets antiguos.
+
+Al comparar precios, Cesta separa los códigos y las unidades. Para artículos sin código utiliza el nombre, la unidad y la nota. La lectura de tickets agrupa versiones equivalentes de un UPC aunque tengan ceros de relleno e intenta reunir nombres, códigos e importes que quedaron en líneas separadas. Revisa los productos y el subtotal familiar antes de guardar.
 
 ## Fotos sin fondo
 

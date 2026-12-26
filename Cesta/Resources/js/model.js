@@ -9,6 +9,12 @@ const norm = (value) =>
     .replace(/\s+/g, " ");
 const cents = (value) => Math.round((Number(value) + Number.EPSILON) * 100);
 const lineCost = (i) => cents((Number(i.price) || 0) * (i.priceMode === "unit" ? i.qty : 1));
+function adjustedQty(value, direction) {
+  const current = Number(value) || 0;
+  // Preserve thousandths of a kg. Decreasing a small amount must never increase it.
+  const next = direction > 0 ? current + 1 : current > 1 ? current - 1 : Math.min(.5, current / 2);
+  return Math.min(1e6, Math.max(.001, Math.round(next * 1000) / 1000));
+}
 const listOf = (s) => s.lists.find((l) => l.id === s.current);
 const live = (list) => list.items.filter((i) => i.inList);
 const validID = (s) =>
@@ -197,21 +203,17 @@ function purchase(list, store, id, date = Date.now()) {
 }
 function prices(history, item) {
   const result = new Map();
+  const identity = productIdentity(item);
   for (const h of history) {
-    const match = h.items.find(
-      (i) =>
-        i.price &&
-        i.unit === item.unit &&
-        (item.barcode && i.barcode ? sameCode(item.barcode, i.barcode) : norm(i.name) === norm(item.name)),
-    );
-    if (match && !result.has(norm(h.store)))
+    const match = h.items.find((i) => i.price && productIdentity(i) === identity);
+    if (match && (!result.has(norm(h.store)) || result.get(norm(h.store)).date < h.date))
       result.set(norm(h.store), {
         store: h.store,
         date: h.date,
         price: Math.round(lineCost(match) / match.qty),
       });
   }
-  return [...result.values()];
+  return [...result.values()].sort((a,b) => b.date - a.date);
 }
 function suggest(s, now = Date.now()) {
   const day = 86400000,
@@ -266,7 +268,7 @@ function receiptInfo(text) {
 }
 
 function receiptSubtotal(text) {
-  const result = text.match(/^\s*SUB\s*TOTAL\s*\$?\s*(\d[\d,.]*[.,]\d{2})\s*$/im);
+  const result = text.match(/^\s*SUB\s*TOTAL\s*[:=]?\s*\$?\s*(\d[\d,.]*[.,]\d{2})\s*(?:USD)?\s*$/im);
   if (!result) return null;
   const amount = Number(result[1].replace(/[.,]/g,""));
   return Number.isSafeInteger(amount) ? amount : null;
@@ -275,22 +277,35 @@ function receiptSubtotal(text) {
 function receiptLines(text) {
   const items = [];
   let pending = "";
-  for (const row of text.split(/\r?\n/)) {
-    let line = row.trim().replace(/\s+/g, " ");
-    if (/^(?:sub\s*total|total)\b/i.test(line)) break;
+  const rows = text.split(/\r?\n/).map((row) => row.trim().replace(/\s+/g, " "));
+  for (let index = 0; index < rows.length; index++) {
+    let line = rows[index];
+    // A product such as TOTAL CARE must not end the receipt.
+    if (/^(?:sub\s*total|total(?: due| usd| amount)?)\b\s*[:=]?\s*(?:\$?\s*\d[\d,.]*\s*(?:USD)?)?$/i.test(line)) break;
     if (!line || /^(?:tax\d*|iva|cambio|tarjeta|efectivo|ahorro|importe|pago|descuento|cash|change|debit|credit|visa|mastercard|amex|tend|balance|payment|discount|coupon|savings|refund|return|st\s*#|tc\s*#|op\s*#|approved|auth|round up|you saved)\b/i.test(line)
         || /^#|^\d{1,2}\/\d{1,2}\/|-\s*\$?\d+[.,]\d{2}|[.,]\d{2}\s*-/.test(line)) {
       pending = "";
       continue;
     }
+    // Vision can put the name, code and amount on different lines. Only
+    // rejoin a standalone name immediately followed by a receipt code.
+    if (!pending && textOK(line) && /[a-zÀ-ÿ]/i.test(line) &&
+        !/\d[.,]\d{2}|\d{8,}|^(?:wal[\s-]?mart|supercenter|manager)\b/i.test(line) &&
+        /^\d{8,14}(?:\s*[A-Z])?(?:$|\s+\$?\s*\d+[.,]\d{2}\s*[A-Z]?$)/i.test(rows[index+1] || "")) {
+      line += " " + rows[++index];
+    }
     if (pending && /^(?:\d+\s*(?:@|AT|X)\s*)?\$?\s*\d+[.,]\d{2}/i.test(line)) line = pending + " " + line;
     pending = "";
     const m = line.match(/^(.+?)\s+\$?\s*(\d+(?:[.,]\d{3})*[.,]\d{2})\s*(?:[NXFTABO])?$/i);
     if (!m) {
-      if (/\b\d{10,14}(?:\s+[A-Z])?$/i.test(line)) pending = line;
+      if (/\b\d{8,14}(?:\s*[A-Z])?$/i.test(line)) pending = line;
       continue;
     }
     let name = m[1].trim(), qty = 1;
+    // A detached multiplication line has no product, and a trailing "2 AT"
+    // means the price just read is a unit price rather than a line total.
+    if (/^\d{1,4}\s*(?:@|AT|X)\s*\$?\d+[.,]\d{2}$/i.test(name) ||
+        /(?:^|\s)\d{1,4}\s*(?:@|AT|X)$/i.test(name)) continue;
     const multi = name.match(/(?:^|\s)(\d{1,4})\s*(?:@|AT|X)\s*\$?\d+[.,]\d{2}(?=\s|$)/i);
     if (multi) {
       qty = Number(multi[1]);
@@ -346,12 +361,22 @@ function receiptShare(line, item) {
 function groupReceipt(lines) {
   const grouped = new Map();
   for (const line of lines) {
-    const key = line.code ? "code:" + line.code : "name:" + norm(line.text) + ":" + (line.unit || "pza");
+    const key = line.code ? "code:" + (gtin(line.code) || line.code) : "name:" + norm(line.text) + ":" + (line.unit || "pza");
     const prior = grouped.get(key);
     if (prior) {
-      prior.qty += line.qty || 1;
+      prior.qty = Math.round((prior.qty + (line.qty || 1)) * 1000) / 1000;
       prior.amount = (cents(prior.amount) + cents(line.amount)) / 100;
     } else grouped.set(key, { ...line, qty: line.qty || 1 });
   }
   return [...grouped.values()];
+}
+
+function receiptRows(text) {
+  return groupReceipt(receiptLines(text).map((line) => {
+    // A leading number can be a brand or pack size, not a count of packages.
+    if (line.code || line.qty || /^(?:7\s+up\b|\d+(?:[.,]\d+)?\s+(?:fl\s*)?(?:oz|lbs?|ct|pk|pack|count)\b)/i.test(line.text))
+      return line;
+    const parsed = parseQuantity(line.text);
+    return { ...line, text: parsed.text, unit: parsed.unit, qty: parsed.qty };
+  }));
 }

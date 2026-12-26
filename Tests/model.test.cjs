@@ -19,9 +19,10 @@ const {
   gtin, sameCode, readProduct, productData, recentOffer, shelfPrices, storeUS,
   clearBorder, usableMask,
   ticketSuggestion, rememberWalmart, moveWalmartNames, productIdentity, personalProducts,
+  receiptRows, receiptSubtotal, adjustedQty,
 } = Function(
   code +
-    "\nreturn {parseQuantity,upgrade,defaultState,listOf,totals,purchase,prices,suggest,receiptLines,receiptInfo,receiptMatch,groupReceipt,purchaseTime,localDay,photoIDs,gtin,sameCode,readProduct,productData,recentOffer,shelfPrices,storeUS,clearBorder,usableMask,personalWalmart,receiptShare,purchaseCount,ticketSuggestion,rememberWalmart,moveWalmartNames,productIdentity,personalProducts}",
+    "\nreturn {parseQuantity,upgrade,defaultState,listOf,totals,purchase,prices,suggest,receiptLines,receiptInfo,receiptMatch,groupReceipt,purchaseTime,localDay,photoIDs,gtin,sameCode,readProduct,productData,recentOffer,shelfPrices,storeUS,clearBorder,usableMask,personalWalmart,receiptShare,purchaseCount,ticketSuggestion,rememberWalmart,moveWalmartNames,productIdentity,personalProducts,receiptRows,receiptSubtotal,adjustedQty}",
 )();
 function testPlane() {
   const data = new Uint8ClampedArray(100 * 100 * 4).fill(255);
@@ -141,6 +142,39 @@ test("ticket Walmart con sucursal, fecha de EE. UU., cantidades y códigos repet
     {text:"BREAD",code:"036000291452",qty:2,amount:4.50},
   ]);
   assert.deepEqual(receiptLines("TAX1 2.99\nDEBIT TEND 2.99\nCHANGE DUE 2.99\nTOTAL 2.99"), []);
+});
+test("OCR separado, UPC equivalente, producto TOTAL CARE y cierre del subtotal", () => {
+  const text = "Walmart\nGV FR VAN CRM\n036000291452 F\n3.98 N\nCRM 0036000291452 3.98\nTOTAL CARE 012345678905 4.99 X\nSOAP 2.00\nSUBTOTAL: $14.95\nCHANGE 2.00";
+  const rows = receiptRows(text);
+  assert.equal(rows.length,3);
+  assert.deepEqual(rows[0],{text:"GV FR VAN CRM",code:"036000291452",amount:7.96,qty:2});
+  assert.equal(rows[1].text,"TOTAL CARE");
+  assert.equal(rows[2].text,"SOAP");
+  assert.equal(receiptSubtotal(text),1495);
+  assert.equal(receiptRows("SOAP 036000291452 X 4.50 N")[0].amount,4.50);
+  assert.deepEqual(receiptLines("BREAD\n012345678905 F 1.25 X\nTOTAL DUE 1.25\nOTHER 3.00"),
+    [{text:"BREAD",code:"012345678905",amount:1.25}]);
+});
+test("los nombres 7 UP y tamaños de envase no multiplican las piezas", () => {
+  const rows = receiptRows("7 UP 2.98 N\n12 FL OZ COFFEE 1.98\n24 PK WATER 4.50\n2 panes 2.35\n2 AT 4.40");
+  assert.deepEqual(rows.map((r)=>[r.text,r.qty]),[["7 UP",1],["12 FL OZ COFFEE",1],["24 PK WATER",1],["panes",2]]);
+});
+test("la cantidad a granel conserva milésimas y bajar nunca aumenta el peso", () => {
+  assert.equal(adjustedQty(.125,1),1.125);
+  assert.equal(adjustedQty(1.125,-1),.125);
+  for (const n of [.001,.123,.499,.5,1,1000,999999,1e6]) {
+    assert.ok(adjustedQty(n,-1) <= n && adjustedQty(n,-1)>=.001);
+    assert.ok(adjustedQty(n,1)>=n && adjustedQty(n,1)<=1e6);
+  }
+});
+test("la referencia por tienda distingue notas, códigos y fechas desordenadas", () => {
+  const p={name:"Crema",note:"Vainilla",unit:"pza",qty:1,priceMode:"unit",price:3.98};
+  const visits=[{date:2,store:"Walmart",items:[p]},
+    {date:5,store:"Walmart",items:[{...p,price:4.50}]},
+    {date:6,store:"Walmart",items:[{...p,note:"Avellana",price:2.99}]}];
+  assert.equal(prices(visits,p)[0].price,450);
+  assert.equal(prices(visits,{...p,note:"Avellana"})[0].price,299);
+  assert.deepEqual(prices(visits,{...p,barcode:"012345678905"}),[]);
 });
 test("el ticket distingue el UPC exacto de un código parcial sin inventar el último dígito", () => {
   const item = {name:"CREAMER",barcode:"049000042566"};

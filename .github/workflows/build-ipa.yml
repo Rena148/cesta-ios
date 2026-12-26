@@ -123,7 +123,7 @@ jobs:
           gh release create "${{ needs.build-ipa.outputs.tag }}" Cesta.ipa \
             --target "${{ github.sha }}" \
             --title "Cesta ${{ needs.build-ipa.outputs.tag }}" \
-            --notes "Cesta recuerda abreviaturas de Walmart y muestra sugerencias para confirmar. Mi catálogo reúne presentaciones, fotos, precios y frecuencia de compra. El aviso de compra guardada tiene esquinas más rectas y más espacio para el importe. Exporta un respaldo antes de actualizar." \
+            --notes "Mejoras al leer tickets con productos en varias líneas y códigos equivalentes. El historial distingue presentaciones al comparar precios. Los controles de cantidad conservan milésimas. Exporta un respaldo antes de actualizar." \
             --latest
 
       - name: Update SideStore source.json
@@ -176,7 +176,7 @@ jobs:
                               "version": os.environ["VERSION"],
                               "buildVersion": build_num,
                               "date": rel_date,
-                              "localizedDescription": f"{tag} · Abreviaturas de Walmart, sugerencias por nivel de confianza, catálogo personal y avisos con esquinas más rectas.",
+                              "localizedDescription": f"{tag} · Correcciones en la lectura de tickets familiares, la comparación de precios por presentación y las cantidades a granel.",
                               "downloadURL": download_url,
                               "size": size,
                               "sha256": sha,

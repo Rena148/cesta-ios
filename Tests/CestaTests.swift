@@ -106,7 +106,22 @@ final class CestaTests: XCTestCase {
                   return JSON.stringify({status, lists, doc:document.readyState, bridge:typeof native, errors:window.cestaErrors});
                 })()
                 """)
-                if value as? String == "ready" { return }
+                if value as? String == "ready" {
+                    // Run the shipped parser in WebKit without touching personal data.
+                    let receipt = try await web.evaluateJavaScript("""
+                    (() => {
+                      const text = ["Walmart", "ST# 3612", "GV FR VAN CRM", "012345678905 F",
+                        "3.98 N", "GV FR VAN CRM 0012345678905 F 3.98 N", "TOTAL CARE 4.99",
+                        "SOAP 2.00", "SUBTOTAL: $14.95"].join(String.fromCharCode(10));
+                      const rows = receiptRows(text);
+                      const item = { name: "Crema para café", unit: "pza", qty: 2, barcode: "012345678905" };
+                      const own = rows.filter(line => ticketSuggestion(line, [item], [], true).confirmed);
+                      return [rows.length, own.length, own[0]?.qty, cents(own[0]?.amount), receiptSubtotal(text)].join(",");
+                    })()
+                    """)
+                    XCTAssertEqual(receipt as? String, "3,1,2,796,1495")
+                    return
+                }
                 diagnostic = String(describing: value)
             } catch { diagnostic = String(describing: error) }
         }

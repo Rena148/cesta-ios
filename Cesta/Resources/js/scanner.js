@@ -213,7 +213,7 @@ function reviewProduct(product, auto) {
   const mode = editor ? $("priceMode").value : existing?.inList ? existing.priceMode : "unit";
   const quantity = editor ? $("fQty").value : existing?.inList ? existing.qty : 1;
   const unit = item?.unit || local?.unit || "pza";
-  const history = prices(state.history, { barcode: code, name, unit });
+  const history = prices(state.history, { barcode: code, name, unit, note: editor ? $("fNote").value : local?.note });
   const last = history.find((p) => norm(p.store) === norm(currentList().store)) || history[0];
   const lookup = native && gtin(code);
   const defaultStore = product.store || storeUS(currentList().store || currentList().name);

@@ -786,8 +786,9 @@ function bindCardEvents(container) {
       e.stopPropagation();
       const item = state.items.find((x) => x.id === btn.dataset.bumpQty);
       if (!item) return;
-      if (item.qty >= 999999 || !Number.isSafeInteger(lineCost({ ...item, qty: item.qty + 1 }))) return;
-      item.qty = Math.round(((Number(item.qty) || 1) + 1) * 100) / 100;
+      const qty = adjustedQty(item.qty, 1);
+      if (qty <= item.qty || !Number.isSafeInteger(lineCost({ ...item, qty }))) return;
+      item.qty = qty;
       haptic(6);
       scheduleSave();
       btn.textContent = formatQty(item.qty, item.unit);

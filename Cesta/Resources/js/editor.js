@@ -571,12 +571,10 @@ previewBox.addEventListener("drop", async (e) => {
 });
 
 $("qtyMinus").addEventListener("click", () => {
-  const cur = parseFloat($("fQty").value) || 1;
-  $("fQty").value = Math.max(0.5, cur > 1 ? cur - 1 : 0.5);
+  $("fQty").value = adjustedQty($("fQty").value, -1);
 });
 $("qtyPlus").addEventListener("click", () => {
-  const cur = parseFloat($("fQty").value) || 0;
-  $("fQty").value = Math.round((cur + 1) * 100) / 100;
+  $("fQty").value = adjustedQty($("fQty").value, 1);
 });
 
 function toggleSwitch(rowId, prop) {

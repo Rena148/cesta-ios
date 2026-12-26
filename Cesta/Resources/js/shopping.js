@@ -180,7 +180,13 @@ function addText(raw, price, checked = false, key) {
   const target = activate(
     match || { ...parsed, note: "", price: "", priceMode: "unit", urgent: false, habitual: true },
   );
-  if (/^\d/.test(raw)) target.qty = parsed.qty;
+  if (/^\d/.test(raw)) {
+    if (target.qty !== parsed.qty && target.priceMode === "total" && price === undefined) {
+      target.price = "";
+      target.priceMode = "unit";
+    }
+    target.qty = parsed.qty;
+  }
   if (price !== undefined) Object.assign(target, { price, priceMode: "total", checked });
   return target;
 }
@@ -530,7 +536,7 @@ function historyView(personal = false) {
   $("allHistory").onclick = () => historyView(false);
 }
 function showPrices() {
-  const data = prices(state.history, { ...draftItem, name: $("fName").value, barcode: $("barcode").value });
+  const data = prices(state.history, { ...draftItem, name: $("fName").value, note: $("fNote").value, barcode: $("barcode").value });
   $("previousPrice").textContent = data.length
     ? "Último precio por " +
       draftItem.unit +
@@ -540,6 +546,7 @@ function showPrices() {
 }
 $("fName").addEventListener("input", showPrices);
 $("barcode").oninput = showPrices;
+$("fNote").addEventListener("input", showPrices);
 
 let sentTheme;
 function updateAppearance() {
@@ -742,11 +749,7 @@ function receiptReview(text = "", listOnly, online) {
   const scope = $("onlyList");
   scope.onchange = () => { listOnly = scope.checked; };
   try { online ??= localStorage.getItem("cesta-online-products") !== "off"; } catch {}
-  const review = () => groupReceipt(receiptLines(ticket.value).map((line) => {
-    if (line.code || line.qty) return line;
-    const parsed = parseQuantity(line.text);
-    return { ...line, text: parsed.text, unit: parsed.unit, qty: parsed.qty };
-  }));
+  const review = () => receiptRows(ticket.value);
   ticket.oninput = () => {
     scope.checked = listOnly ?? true;
     const rows = review();
@@ -856,7 +859,7 @@ function comparePrices() {
   for (const visit of state.history)
     for (const i of visit.items) {
       if (!i.price) continue;
-      const key = (gtin(i.barcode) || i.barcode || norm(i.name)) + "-" + i.unit;
+      const key = productIdentity(i);
       if (!unique.has(key)) unique.set(key, i);
     }
   popup(
@@ -869,7 +872,8 @@ function comparePrices() {
           const rows = prices(state.history, i).sort((a, b) => a.price - b.price);
           return (
             '<section class="priceHistory"><h3>' +
-            esc(i.name) +
+            esc([i.name, state.presentations.find((p) => p.key === productIdentity(i))?.label,
+              i.barcode || i.note].filter(Boolean).join(" · ")) +
             " · " +
             esc(i.unit) +
             "</h3>" +
