@@ -1367,9 +1367,10 @@ main {
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--line-2);
   color: var(--text);
-  padding: 10px 14px;
-  border-radius: 999px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  width: max-content;
+  padding: 3px 14px;
+  border-radius: 9px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1387,11 +1388,32 @@ main {
   pointer-events: auto;
 }
 
+#toastMsg {
+  min-width: 0;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
 .toast-action {
+  position: relative;
+  min-height: 44px;
+  flex: none;
+  padding-left: 13px;
   color: var(--accent);
   font-weight: 650;
   font-size: 13px;
   white-space: nowrap;
+}
+
+.toast-action::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 25%;
+  height: 50%;
+  width: 1px;
+  background: var(--line-2);
 }
 
 /* Bottom Sheet Modal */

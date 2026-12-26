@@ -59,6 +59,13 @@ const url = pathToFileURL(path.resolve("Cesta/Resources/index.html")).href;
     await act("checkout");
     await click("#finish");
     await saved();
+    await page.waitForSelector("#toast.show #toastAction");
+    assert.match(await page.innerText("#toastMsg"), /Compra guardada/);
+    assert.ok(await value(`document.getElementById("toastMsg").offsetHeight <= 42 &&
+      document.getElementById("toastAction").offsetHeight >= 44 &&
+      parseFloat(getComputedStyle(document.getElementById("toast")).borderRadius) <= 10`));
+    await click("#toastAction");
+    assert.equal(await page.innerText("#popTitle"),"Historial");
     await page.reload();
     await saved();
     assert.equal(await value("state.history[0].total"), 10000);
