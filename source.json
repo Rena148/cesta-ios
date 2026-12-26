@@ -17,13 +17,13 @@
       "category": "lifestyle",
       "versions": [
         {
-          "version": "2.1.1",
-          "buildVersion": "8",
-          "date": "2026-12-25T05:41:58Z",
-          "localizedDescription": "v2.1.1-build.8 · Fotos de productos sin fondo, recorte local automático y opción de restaurar el original.",
-          "downloadURL": "https://github.com/Rena148/cesta-ios/releases/download/v2.1.1-build.8/Cesta.ipa",
-          "size": 8813782,
-          "sha256": "38e944cc4751432b69733d3b8c759ccb2ac591752f91935b96bca4003cb88847",
+          "version": "2.2.0",
+          "buildVersion": "9",
+          "date": "2026-12-26T05:16:51Z",
+          "localizedDescription": "v2.2.0-build.9 · Lectura de etiquetas en una foto, tickets de Walmart y precios pagados por fecha y sucursal.",
+          "downloadURL": "https://github.com/Rena148/cesta-ios/releases/download/v2.2.0-build.9/Cesta.ipa",
+          "size": 8818208,
+          "sha256": "ed557bf3f4558b52f5a1d2f85b9f3ec48197147a5fc6c68b33eaf068b70ee2d2",
           "minOSVersion": "15.0"
         }
       ],
