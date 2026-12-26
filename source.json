@@ -17,13 +17,13 @@
       "category": "lifestyle",
       "versions": [
         {
-          "version": "2.3.0",
-          "buildVersion": "10",
-          "date": "2026-12-26T06:15:34Z",
-          "localizedDescription": "v2.3.0-build.10 · Tickets familiares, fotos y descripciones por código e historial personal de Walmart.",
-          "downloadURL": "https://github.com/Rena148/cesta-ios/releases/download/v2.3.0-build.10/Cesta.ipa",
-          "size": 8820537,
-          "sha256": "b3021056bd28bc85077edd44dc86cbb4ce684fc101ce66f795a916f7048a1df6",
+          "version": "2.4.0",
+          "buildVersion": "11",
+          "date": "2026-12-26T06:51:52Z",
+          "localizedDescription": "v2.4.0-build.11 · Abreviaturas aprendidas de Walmart, sugerencias por nivel de confianza y catálogo personal con presentaciones, precios y frecuencia de compra.",
+          "downloadURL": "https://github.com/Rena148/cesta-ios/releases/download/v2.4.0-build.11/Cesta.ipa",
+          "size": 8827572,
+          "sha256": "64984ad34ee05fb8eafdfb926da4b7280fc511358819ae2667efb7e5dffcdd0b",
           "minOSVersion": "15.0"
         }
       ],
