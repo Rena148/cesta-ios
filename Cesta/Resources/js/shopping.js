@@ -80,6 +80,7 @@ function renderHome() {
           `<div class="tips">${tips.map(({ i, reason }) => `<button data-add="${i.id}">${renderMedia(i, getSection(i.sectionId))}${label(esc(i.name), esc(reason || formatQty(i.qty, i.unit)))}<b>＋</b></button>`).join("")}</div>`
         : ""
     }
+    ${actions("personalProducts", "Mi catálogo", "secondary-btn")}
     ${row("<h2>Compras</h2>", actions("history", "Ver historial", "text-action"))}
     <section class="panel">${h ? row(label(esc(h.store), esc(h.name) + " · " + dateLabel(h.date)), `<b>${cash(h.total)}</b>`) : "<small>Al finalizar tu primera compra verás aquí el gasto.</small>"}</section>
     ${row(actions("sharing", "Compartir lista"), actions("importList", "Abrir archivo"))}`;
@@ -163,12 +164,13 @@ function activate(i) {
   i.createdAt = Date.now();
   return i;
 }
-function addText(raw, price, checked = false) {
+function textCandidates(raw, parsed) {
+  return catalog().filter((i) => norm(i.name) === norm(parsed.name) && (i.unit === parsed.unit || !/^\d/.test(raw)));
+}
+function addText(raw, price, checked = false, key) {
   const parsed = parseQuickText(raw);
   requireValid(parsed.qty >= 0.001 && parsed.qty <= 1e6 && textOK(parsed.name));
-  const match = catalog().find(
-    (i) => norm(i.name) === norm(parsed.name) && (i.unit === parsed.unit || !/^\d/.test(raw)),
-  );
+  const match = textCandidates(raw, parsed).find((i) => !key || productIdentity(i) === key);
   const existing = match && state.items.includes(match) && match.inList;
   if (existing && price === undefined) {
     if (match.qty + parsed.qty > 1e6) throw Error();
@@ -182,7 +184,7 @@ function addText(raw, price, checked = false) {
   if (price !== undefined) Object.assign(target, { price, priceMode: "total", checked });
   return target;
 }
-function quickAdd(raw) {
+function quickAdd(raw, selected = []) {
   const lines = raw
     .split(/(?:,(?!\d)\s*|;\s*|\n+)/)
     .map((s) => s.trim())
@@ -190,7 +192,30 @@ function quickAdd(raw) {
   const before = JSON.stringify(state.items);
   try {
     requireValid(lines.length);
-    const added = lines.map((x) => addText(x));
+    // Ask before changing the list so cancelling a batch leaves it untouched.
+    for (const [n, line] of lines.entries()) {
+      if (selected[n]) continue;
+      const parsed = parseQuickText(line), options = new Map();
+      for (const i of textCandidates(line, parsed)) {
+        const key = productIdentity(i);
+        if (!options.has(key)) options.set(key, i);
+      }
+      if (options.size < 2) continue;
+      const keys = [...options.keys()];
+      popup("Elige la presentación", `<small>Encontré varias fichas de ${esc(parsed.name)}. Elige la que quieres agregar.</small>` +
+        [...options.values()].map((i,k) => {
+          const variant = state.presentations.find((p) => p.key === keys[k])?.label;
+          return `<button class="product-card" data-choice="${k}">${renderMedia(i,getSection(i.sectionId))}
+            ${label(esc(i.name),esc([variant, i.note, i.barcode || "Sin código", i.unit].filter(Boolean).join(" · ")))}</button>`;
+        }).join(""));
+      document.querySelectorAll("[data-choice]").forEach((b) => b.onclick = () => {
+        selected[n] = keys[Number(b.dataset.choice)];
+        closeModal("popup");
+        quickAdd(raw, selected);
+      });
+      return;
+    }
+    const added = lines.map((x,n) => addText(x, undefined, false, selected[n]));
     added.forEach(validateProduct);
     state.activeSection = "all";
     state.onlyUrgent = false;
@@ -234,16 +259,27 @@ function checkout(ticket = null) {
   const store = ticket?.store || list.store || (/wal[\s-]?mart|costco/i.test(list.name) ? list.name : "");
   const personal = !!ticket?.listOnly;
   const choices = personal ? live(list) : receipt ? [...list.items].sort((a,b) => Number(b.inList) - Number(a.inList)) : [];
-  const links = rows.map((r) => receipt ? receiptMatch(r, choices) : null);
+  let walmart = isWalmart(store);
+  const links = rows.map((r) => receipt ? ticketSuggestion(r, choices, state.walmartNames, walmart) : null);
+  const presentations = new Map(state.presentations.map((p) => [p.key, p.label]));
+  const variant = (i) => presentations.get(productIdentity(i)) || i.note?.slice(0,35) || "";
+  const productLabel = (i) => [i.name, variant(i), i.barcode].filter(Boolean).join(" · ");
+  function suggestionHTML(match, n) {
+    const confidence = { high: "Alta", medium: "Media", low: "Baja", review: "Revisar", none: "" }[match.level];
+    return `<span class="match-reason ${match.level}">${confidence ? confidence + " · " : ""}${match.reason}</span>
+      ${match.item && !match.confirmed ? `<button type="button" class="secondary-btn" data-suggest="${n}">Vincular con ${esc(productLabel(match.item))}</button>` : ""}`;
+  }
   function receiptLink(r, n) {
     const match = links[n];
     const options = choices.map((item, index) =>
-      `<option value="${index}" ${match?.confirmed && match.item === item ? "selected" : ""}>${esc(item.name)}${item.barcode ? " · " + esc(item.barcode) : ""}</option>`).join("");
+      `<option value="${index}" ${match?.confirmed && match.item === item ? "selected" : ""}>${esc(productLabel(item))}</option>`).join("");
     return `<small>${esc(r.text)}${r.code ? " · " + esc(r.code) : ""} · ${esc(formatQty(r.qty, r.unit || "pza"))} · ${cash(cents(r.amount))}</small>
-      ${match && !match.confirmed ? `<button type="button" class="text-action" data-suggest="${n}">Vincular con ${esc(match.item.name)}</button>` : ""}
+      <div class="ticket-hint" id="hint${n}">${suggestionHTML(match, n)}</div>
       <select class="input" id="match${n}" aria-label="Producto del ticket ${n+1}">
         ${personal ? "" : '<option value="">Producto nuevo</option>'}${options}<option value="skip" ${personal && !match?.confirmed ? "selected" : ""}>Omitir esta línea</option>
-      </select><input class="input" id="title${n}" aria-label="Nombre ${n+1}" maxlength="120" value="${esc(r.text)}">`;
+      </select><input class="input" id="title${n}" aria-label="Nombre ${n+1}" maxlength="120" value="${esc(r.text)}">
+      <small id="linkNote${n}" class="link-note" hidden></small>
+      <label class="receipt-toggle remember" id="memory${n}" hidden><input type="checkbox" id="learn${n}" checked>Recordar «${esc(r.text)}» en Walmart</label>`;
   }
   popup(
     receipt ? "Confirmar ticket" : "Finalizar compra",
@@ -252,6 +288,7 @@ function checkout(ticket = null) {
       <label>Fecha de compra<input class="input" type="date" required id="checkoutDate" min="1900-01-01" max="${localDay()}" value="${ticket?.day || localDay()}"></label>
     </div>
     <small>${personal ? "Solo mi lista · " + esc(list.name) + ". Revisa tu cantidad y tu parte del precio. Si compartiste un producto, ajusta las unidades o el importe." : receipt ? "Confirma los productos y sus cantidades. Vincula un artículo a tu lista para conservar su foto y código." : "Revisa lo que pagaste por cada renglón, incluidos los productos ocultos por filtros."}</small>
+    ${personal ? '<div id="suggested" hidden><strong id="suggestedCount"></strong><small>Confirma solo lo tuyo. Lo que dejes sin vincular queda fuera.</small><div id="suggestedRows"></div></div>' : ""}
     <div id="includedRows">
     ${rows.map((r,n) => `<div class="purchase-row" id="purchase${n}">
       ${receipt ? receiptLink(r,n) : `<strong>${esc(r.text)}</strong>`}
@@ -272,18 +309,31 @@ function checkout(ticket = null) {
   const linked = (n) => receipt ? choices[$("match"+n).value] : rows[n].item;
   const skipped = (n) => receipt && $("match"+n).value === "skip";
   function update() {
-    let total = 0, missing = 0, omitted = 0;
+    let total = 0, missing = 0, omitted = 0, pending = 0;
     const selected = [];
     rows.forEach((r,n) => {
       const item = linked(n), skip = skipped(n), unit = item?.unit || r.unit || "pza";
       const qty = $("qty"+n), cost = $("cost"+n);
       qty.disabled = cost.disabled = skip;
-      if (receipt) $("title"+n).hidden = !!item || skip;
+      if (receipt) {
+        $("title"+n).hidden = !!item || skip;
+        const match = links[n], conflict = !!(item && gtin(r.code) && gtin(item.barcode) &&
+          !sameCode(item.barcode, r.code));
+        const note = $("linkNote"+n);
+        note.textContent = conflict ? "Código distinto. Revisa la presentación o corrige la lectura." :
+          item && !match.confirmed ? "Vinculado con " + item.name : "";
+        note.hidden = !note.textContent;
+        $("hint"+n).hidden = !!item && (!match.confirmed || match.item !== item);
+        $("memory"+n).hidden = !walmart || !item || conflict || ticketName(r.text).length < 2 ||
+          state.walmartNames.some((a) => a.key === productIdentity(item) && ticketName(a.label) === ticketName(r.text));
+      }
       $("unit"+n).textContent = "Cantidad · " + unit;
       $("each"+n).textContent = !skip && +cost.value && +qty.value > 0 ?
         cash(Math.round(cents(cost.value) / +qty.value)) + " por " + unit : "";
       if (personal) {
-        const group = $(skip ? "excludedRows" : "includedRows"), card = $("purchase"+n);
+        const review = skip && links[n].level !== "none";
+        if (review) pending++;
+        const group = $(review ? "suggestedRows" : skip ? "excludedRows" : "includedRows"), card = $("purchase"+n);
         if (card.parentElement !== group) group.append(card);
         card.classList.toggle("omitted", skip);
       }
@@ -293,10 +343,14 @@ function checkout(ticket = null) {
       if (!+cost.value) missing++;
     });
     if (personal) {
-      $("excluded").hidden = !omitted;
-      $("excludedCount").textContent = "Fuera de mi compra · " + omitted;
+      $("suggested").hidden = !pending;
+      $("suggestedCount").textContent = "Por confirmar · " + pending;
+      $("excluded").hidden = omitted === pending;
+      $("excludedCount").textContent = "Fuera de mi compra · " + (omitted - pending);
       $("finish").disabled = !selected.length;
       $("sum").textContent = selected.length ? "Mi parte · " + cash(total) + " · " + countLabel(selected) :
+        !choices.length ? "Tu lista está vacía. Agrega tus productos antes de leer un ticket familiar." :
+        pending ? "Confirma al menos un producto para guardar tu compra." :
         "Sin coincidencias. Abre «Fuera de mi compra» para vincular tus productos o vuelve a corregir la lectura.";
     } else $("sum").textContent = "Productos " + cash(total) + " · " + missing + " sin precio";
     if (printedSubtotal !== null) {
@@ -334,17 +388,27 @@ function checkout(ticket = null) {
   });
   if (receipt) {
     $("backTicket").onclick = () => receiptReview(ticket.text, personal, $("ticketCatalog")?.checked);
-    document.querySelectorAll("[data-suggest]").forEach((b) => b.onclick = () => {
-      const n = b.dataset.suggest;
+    rows.forEach((r,n) => $("hint"+n).onclick = (event) => {
+      if (!event.target.closest("[data-suggest]")) return;
       $("match"+n).value = String(choices.indexOf(links[n].item));
       $("match"+n).onchange();
     });
+    $("checkoutStore").oninput = () => {
+      const next = isWalmart($("checkoutStore").value);
+      if (next === walmart) return;
+      walmart = next;
+      rows.forEach((r,n) => {
+        links[n] = ticketSuggestion(r, choices, state.walmartNames, walmart);
+        $("hint"+n).innerHTML = suggestionHTML(links[n], n);
+      });
+      update();
+    };
   }
   update();
   $("finish").onclick = async () => {
     const date = purchaseTime($("checkoutDate").value);
     if (!date) return showToast("Revisa la fecha de compra");
-    const bought = [], used = new Set();
+    const bought = [], used = new Set(), learning = [];
     for (const [n,r] of rows.entries()) {
       if (skipped(n)) continue;
       const qty = $("qty"+n), cost = $("cost"+n);
@@ -368,6 +432,13 @@ function checkout(ticket = null) {
       if (receipt || cents(cost.value) !== lineCost(item))
         Object.assign(item, { price: +cost.value || "", priceMode: "total" });
       try { validateProduct(item); } catch { return showToast("Revisa los datos del producto"); }
+      if (source && receipt) {
+        if (gtin(r.code) && gtin(source.barcode) && !sameCode(r.code,source.barcode))
+          return showToast("El código no coincide con " + source.name + ". Corrige la lectura o elige otra ficha.");
+        if (!source.barcode && item.barcode && [...list.items, ...bought].some((i) => sameCode(i.barcode, item.barcode)))
+          return showToast("Ese código ya tiene una ficha. Revisa el producto vinculado.");
+        learning.push({ source, item, label: !$("memory"+n).hidden && $("learn"+n).checked ? r.text : "" });
+      }
       bought.push(item);
     }
     if (!bought.length) return showToast("Selecciona al menos un producto");
@@ -379,6 +450,10 @@ function checkout(ticket = null) {
       if (!scanOpen(progress) || currentList() !== list) return;
     }
     const h = purchase({ ...list, items: bought }, branch, uid("purchase"), date);
+    for (const { source, item, label } of learning) {
+      moveWalmartNames(state, source, item);
+      if (label && isWalmart(branch)) rememberWalmart(state.walmartNames, item, label);
+    }
     if (receipt) Object.assign(h, { fromReceipt: true, listOnly: personal });
     list.store = branch;
     state.history.unshift(h);
@@ -574,7 +649,7 @@ function bindGestures(container) {
         (b) =>
           (b.onclick = () => {
             const l = state.lists.find((l) => l.id === b.dataset.copy);
-            const match = l.items.find((i) => norm(item.name) === norm(i.name) && i.unit === item.unit);
+            const match = l.items.find((i) => productIdentity(item) === productIdentity(i));
             if (match) Object.assign(match, { inList: true, checked: false, later: false });
             else l.items.push({ ...item, id: uid("it"), inList: true, checked: false, later: false });
             closeModal("popup");
@@ -654,13 +729,14 @@ function capture(op, onResult, input = $("visionInput")) {
   input.click();
 }
 function receiptReview(text = "", listOnly, online) {
+  $("toast").classList.remove("show");
   popup("Revisar ticket",
     `<p>Fotografía el texto completo, con tienda, productos e importes. También puedes usar una captura o escribir las líneas.</p>
     ${native ? '<div class="scan-pair"><button class="secondary-btn" id="receiptCamera">Tomar foto</button><button class="secondary-btn" id="receiptFile">Elegir foto</button></div>' : ""}
     <textarea class="input" id="ticket" rows="8" placeholder="CREMA 4.98&#10;PAN 2.50">${esc(text)}</textarea>
     <small>Revisa el subtotal de productos. Los impuestos, cupones y pagos se excluyen. Corrige los descuentos o artículos a granel antes de guardar.</small>
     <label class="receipt-toggle"><input type="checkbox" id="onlyList">Solo mi lista · ${esc(currentList().name)}</label>
-    <small>En un ticket familiar solo se incluirán los productos vinculados a tu lista activa.</small>
+    <small>Con el filtro activo solo se suman tus productos vinculados. En Walmart puedes recordar sus abreviaturas. Guarda la compra una sola vez, aquí o desde el carrito.</small>
     <p id="preview" aria-live="polite"></p><button class="primary-btn" id="accept">Revisar compra</button>`);
   const ticket = $("ticket");
   const scope = $("onlyList");
@@ -725,6 +801,7 @@ const handlers = {
   },
   compare: comparePrices,
   history: historyView,
+  personalProducts: () => showPersonalCatalog(),
   checkout,
   close: () => closeModal("popup"),
   market: () => {
@@ -764,7 +841,7 @@ document.addEventListener("click", (e) => {
   if (d.repeat) {
     for (const x of state.history.find((h) => h.id === d.repeat).items) {
       const match = state.items.find(
-        (i) => i.id === x.id || (norm(i.name) === norm(x.name) && i.unit === x.unit),
+        (i) => productIdentity(i) === productIdentity(x),
       );
       if (match?.inList) continue;
       activate(match || { ...x, sectionId: getSection(x.sectionId).id });

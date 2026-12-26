@@ -102,6 +102,11 @@ function photoIDs(s) {
 function upgrade(input, photos = {}) {
   requireValid(input && [undefined, 7, 8].includes(input.version));
   const s = { ...input };
+  s.walmartNames ??= [];
+  s.presentations ??= [];
+  for (const records of [s.walmartNames, s.presentations])
+    requireValid(Array.isArray(records) && records.every((entry) =>
+      entry && textOK(entry.key, 4096) && textOK(entry.label, 120)));
   if (s.version !== 8) {
     requireValid(Array.isArray(s.items) && !s.lists);
     s.current = "main";

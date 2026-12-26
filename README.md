@@ -1,6 +1,6 @@
-# Cesta 2.3 para iPhone y iPad
+# Cesta 2.4 para iPhone y iPad
 
-Cesta organiza listas de compras con fotos, precios y presupuestos en el dispositivo. El proyecto combina SwiftUI, WKWebView y recursos web locales. La versión de código es 2.3.0. La [fuente de SideStore](source.json) describe la última compilación publicada y solo se actualiza después de publicar una IPA nueva.
+Cesta organiza listas de compras con fotos, precios y presupuestos en el dispositivo. El proyecto combina SwiftUI, WKWebView y recursos web locales. La versión de código es 2.4.0. La [fuente de SideStore](source.json) describe la última compilación publicada y solo se actualiza después de publicar una IPA nueva.
 
 ## Usar la app
 
@@ -22,6 +22,17 @@ Cesta organiza listas de compras con fotos, precios y presupuestos en el disposi
 4. Para leer el precio y el código en una sola foto, elige **Escanear → Etiqueta · código y precio**. Encuadra la etiqueta completa del estante. Toca el precio de venta del envase y comprueba los centavos, la presentación y las promociones. Si la etiqueta solo contiene un código interno, revisa o escribe el nombre. Si ya escaneaste el envase, pulsa **Leer etiqueta** en su ficha o escribe el precio. El reconocimiento se hace en el dispositivo.
 5. El UPC identifica el artículo. Para consultar precios locales puedes usar el [escáner de Walmart](https://www.walmart.com/cp/check-a-price/8525999) o [Warehouse Tools de Costco](https://www.costco.com/f/-/costco-app). Las ofertas web de los últimos 30 días y los precios pagados en otras compras son referencias que pueden diferir del importe en caja. **Usar como estimado** permite reutilizar el precio anterior. Cesta no convierte divisas.
 6. Confirma la cantidad y elige **Poner en el carrito** o **Agregar a la lista**. Al finalizar la compra revisa sucursal, fecha, cantidades y totales. Puedes usar el ticket en lugar de finalizar el carrito. Guarda cada compra una sola vez.
+
+## Mi catálogo y abreviaturas de Walmart
+
+En **Inicio → Mi catálogo** puedes buscar tus listas y compras por nombre, abreviatura o código. Cada ficha muestra las fotos y descripciones disponibles, las visitas, los precios por unidad y el promedio de días entre fechas de compra distintas. Puedes indicar sabor o tamaño en **Presentación**. Las fichas con distintos códigos se mantienen separadas. Sin código, Cesta distingue nombre, unidad y nota. Para distinguir dos sabores, utiliza sus códigos o anota el sabor en cada producto al crearlo.
+
+1. Agrega «Crema para café» a la lista activa. Puedes marcarla en el carrito. Si vas a usar el ticket, espera para guardar la compra hasta tener el recibo.
+2. Abre **Ticket → Revisar compra** y comprueba que la tienda sea Walmart. Con **Solo mi lista**, una coincidencia única de código exacto queda seleccionada. En **Por confirmar** verás las propuestas de confianza media (abreviaturas aprendidas, nombres coincidentes o códigos parciales) y baja (parecidos basados en vocabulario habitual en inglés y español). Si hay varias opciones, elige la presentación correcta. Los artículos restantes se pueden vincular en **Fuera de mi compra**.
+3. Por ejemplo, si aparece «GV FR VAN CRM», pulsa **Vincular con Crema para café** o elige la ficha a mano. Comprueba la cantidad y el importe. Deja marcada la casilla **Recordar** y pulsa **Guardar mi compra**. Cesta aprende solo las líneas vinculadas y guardadas. Si vuelves a comprar el producto, agrégalo a la lista activa desde el catálogo o Habituales.
+4. Puedes añadir nombres del ticket u olvidarlos desde la ficha. Si dos presentaciones comparten una abreviatura, revisa cuál compraste. Un código válido incompatible requiere corregir el texto o elegir otra ficha. Un nombre aprendido sirve para reconocer el artículo, mientras que la descarga de fotos requiere un código válido.
+
+Las abreviaturas de Walmart y las etiquetas de presentación se guardan localmente, se incluyen en el respaldo completo y quedan fuera de las listas compartidas. El aprendizaje funciona sin conexión. No se deducen abreviaturas a partir de tickets antiguos.
 
 ## Fotos sin fondo
 

@@ -76,6 +76,7 @@ jobs:
           test ! -d "$APP_PATH/Resources"
           test -f "$APP_PATH/index.html"
           test -f "$APP_PATH/js/shopping.js"
+          test -f "$APP_PATH/js/personal.js"
           test -f "$APP_PATH/js/scanner.js"
           test -f "$APP_PATH/js/cutout.js"
           test -f "$APP_PATH/js/products.js"
@@ -122,7 +123,7 @@ jobs:
           gh release create "${{ needs.build-ipa.outputs.tag }}" Cesta.ipa \
             --target "${{ github.sha }}" \
             --title "Cesta ${{ needs.build-ipa.outputs.tag }}" \
-            --notes "En tickets familiares, Solo mi lista separa tus artículos y calcula tu parte. Busca fotos y descripciones por código al guardar y revisa cantidades, fechas y gastos en Mi Walmart. Exporta un respaldo antes de actualizar." \
+            --notes "Cesta recuerda las abreviaturas de Walmart al confirmar tu compra. Revisa sugerencias en inglés y español y gestiona tus presentaciones, fotos, precios y frecuencia en Mi catálogo. Exporta un respaldo antes de actualizar." \
             --latest
 
       - name: Update SideStore source.json
@@ -175,7 +176,7 @@ jobs:
                               "version": os.environ["VERSION"],
                               "buildVersion": build_num,
                               "date": rel_date,
-                              "localizedDescription": f"{tag} · Tickets familiares, fotos y descripciones por código e historial personal de Walmart.",
+                              "localizedDescription": f"{tag} · Abreviaturas aprendidas de Walmart, sugerencias por nivel de confianza y catálogo personal con presentaciones, precios y frecuencia de compra.",
                               "downloadURL": download_url,
                               "size": size,
                               "sha256": sha,

@@ -263,7 +263,7 @@ summary,
 .purchase-row .input[hidden] {
   display: none;
 }
-#includedRows, #excludedRows {
+#includedRows, #excludedRows, #suggestedRows, #productResults, .name-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
@@ -273,6 +273,60 @@ summary,
   display: none;
 }
 #excludedRows { margin-top: 10px; }
+#suggestedRows { margin-top: 10px; }
+#suggested, .name-panel {
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--accent-ring);
+  background: var(--accent-soft);
+  overflow-wrap: anywhere;
+}
+.pop [hidden] { display: none !important; }
+.ticket-hint .secondary-btn, [data-variant] {
+  width: 100%;
+  margin-top: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  min-height: 44px;
+}
+.match-reason, .link-note {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.match-reason.high, .match-reason.medium { color: var(--accent); }
+.match-reason.low, .match-reason.review { color: var(--amber); }
+.pop label.remember { font-size: 14px; }
+.product-card, .product-intro {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  padding: 12px;
+  gap: 12px;
+  border-radius: 16px;
+  background: var(--surface-elev);
+  border: 1px solid var(--line-2);
+  color: inherit;
+  white-space: normal;
+}
+.product-card > span { font-weight: 650; text-align: right; overflow-wrap: anywhere; max-width: 34%; }
+.product-card .copy, .product-intro .copy { min-width: 0; flex: 1; }
+.product-intro > :is(.icon-stage, img), .product-card > :is(.icon-stage, img) {
+  width: 54px;
+  height: 58px;
+  flex: none;
+  object-fit: contain;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  font-size: 28px;
+}
+.product-intro > :is(.icon-stage, img) { width: 78px; height: 90px; }
+.name-panel .line input { min-width: 0; flex: 1; }
+.name-panel .line button { flex: none; }
+#packageLabel { margin-top: 12px; }
+#nameStatus:empty { display: none; }
 .purchase-row.omitted { padding: 10px; background: var(--surface); }
 .pop label.receipt-toggle {
   display: flex;

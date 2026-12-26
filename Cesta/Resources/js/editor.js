@@ -636,7 +636,10 @@ $("btnSaveItem").addEventListener("click", () => {
 
   if (editingItemId) {
     const idx = state.items.findIndex((x) => x.id === editingItemId);
-    if (idx >= 0) state.items[idx] = draftItem;
+    if (idx >= 0) {
+      moveWalmartNames(state, state.items[idx], draftItem);
+      state.items[idx] = draftItem;
+    }
     showToast("Producto actualizado");
   } else {
     state.items.unshift(draftItem);

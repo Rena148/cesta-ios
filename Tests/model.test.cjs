@@ -1,7 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const code = ["catalog", "model", "products", "cutout"]
+const code = ["catalog", "model", "products", "cutout", "personal"]
   .map((k) => fs.readFileSync("Cesta/Resources/js/" + k + ".js", "utf8"))
   .join("\n");
 const {
@@ -18,9 +18,10 @@ const {
   photoIDs,
   gtin, sameCode, readProduct, productData, recentOffer, shelfPrices, storeUS,
   clearBorder, usableMask,
+  ticketSuggestion, rememberWalmart, moveWalmartNames, productIdentity, personalProducts,
 } = Function(
   code +
-    "\nreturn {parseQuantity,upgrade,defaultState,listOf,totals,purchase,prices,suggest,receiptLines,receiptInfo,receiptMatch,groupReceipt,purchaseTime,localDay,photoIDs,gtin,sameCode,readProduct,productData,recentOffer,shelfPrices,storeUS,clearBorder,usableMask,personalWalmart,receiptShare,purchaseCount}",
+    "\nreturn {parseQuantity,upgrade,defaultState,listOf,totals,purchase,prices,suggest,receiptLines,receiptInfo,receiptMatch,groupReceipt,purchaseTime,localDay,photoIDs,gtin,sameCode,readProduct,productData,recentOffer,shelfPrices,storeUS,clearBorder,usableMask,personalWalmart,receiptShare,purchaseCount,ticketSuggestion,rememberWalmart,moveWalmartNames,productIdentity,personalProducts}",
 )();
 function testPlane() {
   const data = new Uint8ClampedArray(100 * 100 * 4).fill(255);
@@ -147,6 +148,59 @@ test("el ticket distingue el UPC exacto de un código parcial sin inventar el ú
   assert.deepEqual(receiptMatch({code:"004900004256"},[item]), {item,confirmed:false});
   assert.equal(receiptMatch({code:"004900004256"},[item,item]),null);
   assert.equal(receiptMatch({text:"CREAMER",code:"12341234"},[item]),null);
+});
+test("las abreviaturas inglesas sugieren sin seleccionar ni confundir otras categorías", () => {
+  const examples = [["GV FR VAN CRM","Crema para café"],["GV BREAD","Pan"],["CLGT TOTAL","Pasta de dientes"],
+    ["DOVE BW","Jabón corporal"],["LAYS CLASSIC CHIPS","Papas fritas"],["GV WHL MILK","Leche"]];
+  const items = examples.map(([,name]) => ({name,unit:"pza"}));
+  examples.forEach(([text],n) => {
+    const match = ticketSuggestion({text},items,[],true);
+    assert.equal(match.item,items[n]);
+    assert.equal(match.level,"low");
+    assert.equal(match.confirmed,false);
+  });
+  assert.equal(ticketSuggestion({text:"ZZZZ"},items,[],true).level,"none");
+  assert.equal(ticketSuggestion({text:"CREAMER"},[...items,{name:"Crema para café sabor vainilla"}],[],true).level,"review");
+});
+test("aprendizaje privado por tienda, abreviaturas ambiguas, códigos diferentes y coincidencia exacta", () => {
+  const a={name:"Vainilla",unit:"pza",barcode:"036000291452"}, b={...a,barcode:"012345678905"};
+  const line={text:"GV FR VAN CRM"}, names=[];
+  assert.ok(rememberWalmart(names,a,line.text));
+  assert.equal(rememberWalmart(names,a,"gv-fr van crm"),false);
+  assert.equal(rememberWalmart(names,a,"123456"),false);
+  assert.equal(ticketSuggestion(line,[a],names,false).level,"none");
+  assert.equal(ticketSuggestion(line,[b],names,true).item,undefined);
+  assert.equal(ticketSuggestion({...line,code:b.barcode},[a],names,true).item,undefined);
+  assert.equal(ticketSuggestion(line,[a],names,true).level,"medium");
+  assert.equal(ticketSuggestion({...line,code:"03600029145"},[a],names,true).reason,"Código parcial");
+  rememberWalmart(names,b,line.text);
+  assert.equal(ticketSuggestion(line,[a],names,true).level,"review");
+  assert.equal(ticketSuggestion(line,[a,b],names,true).item,undefined);
+  const exact = ticketSuggestion({...line,code:"0012345678905"},[a,b],names,true);
+  assert.equal(exact.item,b);
+  assert.equal(exact.confirmed,true);
+});
+test("el primer UPC conserva el aprendizaje y el respaldo valida los campos nuevos", () => {
+  const s=upgrade(defaultState()), item=s.items[0], coded={...item,barcode:"012345678905"};
+  rememberWalmart(s.walmartNames,item,"AVO HASS");
+  s.presentations.push({key:productIdentity(item),label:"Grande"});
+  moveWalmartNames(s,item,coded);
+  assert.equal(s.walmartNames[0].key,productIdentity(coded));
+  assert.equal(s.presentations[0].key,productIdentity(coded));
+  assert.deepEqual(upgrade(JSON.parse(JSON.stringify(s))).walmartNames,s.walmartNames);
+  assert.throws(()=>upgrade({...s,walmartNames:[{label:"bad"}]}));
+  assert.throws(()=>upgrade({...s,presentations:[{key:"x",label:42}]}));
+});
+test("el catálogo conserva visitas de fichas retiradas y separa presentaciones y días", () => {
+  const s=upgrade(defaultState()), item={...s.items[0],checked:true,inList:true,barcode:"036000291452",qty:2,price:3.98,priceMode:"unit"};
+  s.history=[1,8,8,15].map((d,n)=>purchase({...listOf(s),items:[item]},"Walmart","visit"+n,new Date(2025,2,d,12).getTime()));
+  s.items=[{...item,barcode:"012345678905"}];
+  const entries=personalProducts(s);
+  assert.equal(entries.length,2);
+  assert.equal(entries[0].interval,7);
+  assert.equal(entries[0].visits.length,4);
+  assert.equal(entries[0].visits[0].total,796);
+  assert.equal(entries[1].interval,null);
 });
 test("solo compras de lista en Walmart, sin tickets familiares ni tiendas ajenas", () => {
   const a = {store:"Walmart #1520",fromReceipt:true,listOnly:true};
