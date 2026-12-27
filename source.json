@@ -17,13 +17,13 @@
       "category": "lifestyle",
       "versions": [
         {
-          "version": "2.5.0",
-          "buildVersion": "14",
-          "date": "2026-12-27T02:54:30Z",
-          "localizedDescription": "v2.5.0-build.14 · Escaneo automático del código centrado, QR de estante de Walmart y lectura del precio impreso junto al QR.",
-          "downloadURL": "https://github.com/Rena148/cesta-ios/releases/download/v2.5.0-build.14/Cesta.ipa",
-          "size": 8848599,
-          "sha256": "3e4fab3d6870223b8b6a76419a481c3dcd84c1ea8eef1b317fda81aeb0215389",
+          "version": "2.5.1",
+          "buildVersion": "15",
+          "date": "2026-12-27T03:41:18Z",
+          "localizedDescription": "v2.5.1-build.15 · Más espacio para productos altos. Toca la foto para verla a pantalla completa y ampliarla al doble.",
+          "downloadURL": "https://github.com/Rena148/cesta-ios/releases/download/v2.5.1-build.15/Cesta.ipa",
+          "size": 8850578,
+          "sha256": "9c2544c78ce42f9ba91701feb9883b9c0339ecb6a6ad0f7c75abe8dbdfb55540",
           "minOSVersion": "15.0"
         }
       ],
