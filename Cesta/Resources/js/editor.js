@@ -94,6 +94,7 @@ function renderItemFormControls() {
     cutoutCompareOriginal && draftItem.origPhotoRef && customPhotos.has(draftItem.origPhotoRef);
   const src = showOrigPreview ? customPhotos.get(draftItem.origPhotoRef) : getItemPhotoSrc(draftItem);
   const previewEl = $("itemPhotoPreview");
+  previewEl.classList.remove("tall-product");
   const useCutoutStage =
     !showOrigPreview && draftItem.photoType === "custom" && draftItem.photoFit === "cutout" && !!src;
   previewEl.classList.toggle("cutout-stage", useCutoutStage);

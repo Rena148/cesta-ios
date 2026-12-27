@@ -123,7 +123,7 @@ jobs:
           gh release create "${{ needs.build-ipa.outputs.tag }}" Cesta.ipa \
             --target "${{ github.sha }}" \
             --title "Cesta ${{ needs.build-ipa.outputs.tag }}" \
-            --notes "Centra las barras o el QR para escanear sin tocar. En las etiquetas de Walmart de EE. UU. deja visible el precio a la izquierda. Cesta intenta leerlo en el dispositivo. La consulta opcional del QR identifica el artículo en Walmart. Revisa el importe antes de guardar. Exporta un respaldo antes de actualizar." \
+            --notes "Las fotos de envases altos y rastrillos tienen más espacio. Toca la foto para verla completa y ampliarla al doble. Toca el nombre para editar. Funciona con las fotos guardadas. Exporta un respaldo antes de actualizar." \
             --latest
 
       - name: Update SideStore source.json
@@ -176,7 +176,7 @@ jobs:
                               "version": os.environ["VERSION"],
                               "buildVersion": build_num,
                               "date": rel_date,
-                              "localizedDescription": f"{tag} · Escaneo automático del código centrado, QR de estante de Walmart y lectura del precio impreso junto al QR.",
+                              "localizedDescription": f"{tag} · Más espacio para productos altos. Toca la foto para verla a pantalla completa y ampliarla al doble.",
                               "downloadURL": download_url,
                               "size": size,
                               "sha256": sha,

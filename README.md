@@ -1,9 +1,10 @@
 # Cesta 2.5 para iPhone y iPad
 
-Cesta organiza listas de compras con fotos, precios y presupuestos en el dispositivo. El proyecto combina SwiftUI, WKWebView y recursos web locales. La versión de código es 2.5.0. La [fuente de SideStore](source.json) describe la última compilación publicada y solo se actualiza después de publicar una IPA nueva.
+Cesta organiza listas de compras con fotos, precios y presupuestos en el dispositivo. El proyecto combina SwiftUI, WKWebView y recursos web locales. La versión de código es 2.5.1. La [fuente de SideStore](source.json) describe la última compilación publicada y solo se actualiza después de publicar una IPA nueva.
 
 ## Usar la app
 
+- Las fotos altas de productos como champús y rastrillos reciben más espacio automáticamente. En la lista toca la foto para verla completa o el nombre para editar. Usa **Ampliar 2×** y desliza para revisar los detalles. **Cerrar** te devuelve a la misma pantalla. También puedes ampliar fotos desde el escáner, el editor, la ficha de producto y el historial. Si elegiste **Llenar** para un recorte, elige **Centrar** en el editor para recuperar el encuadre completo.
 - En **Inicio**, crea o edita listas con tienda y presupuesto. En Ajustes puedes elegir abrir directamente en Comprar.
 - En **Comprar**, escribe «2 litros de leche, 3 limones» para añadir varios productos. Se admiten decimales con coma o punto. Añadir de nuevo el mismo nombre y unidad suma cantidades. Usa el editor para diferenciar presentaciones por marca o código.
 - Al editar, elige precio por unidad o total del producto. El presupuesto corresponde a una compra. El indicador avisa al alcanzar el 80 % y el 100 % del importe en carrito. Los artículos sin precio se cuentan por separado y quedan fuera de los importes.

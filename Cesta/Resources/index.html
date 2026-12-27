@@ -593,6 +593,14 @@
     <div class="backdrop" id="popup" aria-hidden="true">
       <section class="pop" role="dialog" aria-modal="true" aria-labelledby="popTitle"></section>
     </div>
+    <dialog id="photoViewer" aria-labelledby="photoTitle" aria-modal="true" role="dialog">
+      <div class="photo-tools">
+        <strong id="photoTitle"></strong>
+        <button type="button" id="photoClose" class="text-action">Cerrar</button>
+      </div>
+      <div id="photoCanvas"><img alt="" id="photoFull"></div>
+      <button type="button" class="secondary-btn" id="photoZoom">Ampliar 2×</button>
+    </dialog>
     <input class="hidden-input" type="file" id="visionInput" accept="image/*" capture="environment" />
     <input class="hidden-input" type="file" id="scanGallery" accept="image/*" />
     <input type="file" id="importJsonInput" class="hidden-input" accept="application/json,.json" />

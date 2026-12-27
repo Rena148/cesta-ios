@@ -82,6 +82,71 @@ function renderMedia(item, sec) {
   return `<div class="icon-stage" style="${emojiBackdrop(sec.color)}">${esc(item.emoji || sec.emoji || "🛒")}</div>`;
 }
 
+// Size the displayed cutout, not the original catalog photo (often square).
+// Do this after decoding so existing photos and restored backups work too.
+document.addEventListener("load", (event) => {
+  const img = event.target;
+  if (!(img instanceof HTMLImageElement) || !img.naturalWidth) return;
+  const frame = img.parentElement;
+  const tall = img.naturalHeight >= 1.55 * img.naturalWidth;
+  if (frame.matches(".card-media.cutout-stage, .list-thumb.cutout-stage, .photo-preview")) {
+    frame.classList.toggle("tall-product", tall);
+    frame.classList.toggle("bottom-action", tall && !!frame.querySelector(".urgent-badge, .add-back-chip"));
+    const card = frame.parentElement;
+    if (tall && card.matches(".cards-grid > .card") && !card.closest(".large")) {
+      const peer = card.matches(":nth-child(odd)") ? card.nextElementSibling : card.previousElementSibling;
+      peer?.querySelector(".card-media")?.classList.add("tall-neighbor");
+    }
+  }
+  if (img.matches("#scanPhoto, .tip-cutout")) img.classList.toggle("tall-photo", tall);
+  // Suggestions and catalog rows are already buttons with their own action.
+  if (img.closest("button") || !img.matches(".card-media img, .list-thumb img, #scanPhoto, .photo-preview img, .product-intro img, .visit .line > img")) return;
+  img.setAttribute("role", "button");
+  img.setAttribute("aria-label", "Ampliar foto · " + img.alt);
+  img.tabIndex = 0;
+  img.onclick = (e) => {
+    e.stopPropagation();
+    openPhoto(img);
+  };
+  img.onkeydown = (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      img.click();
+    }
+  };
+}, true);
+
+function openPhoto(img) {
+  const viewer = $("photoViewer"), canvas = $("photoCanvas"), full = $("photoFull");
+  const zoom = $("photoZoom"), close = $("photoClose");
+  const name = img.id === "scanPhoto" ? $("scanName").value :
+    img.closest(".photo-preview") ? $("fName").value : img.alt;
+  $("photoTitle").textContent = name || "Foto del producto";
+  full.src = img.src;
+  full.alt = img.alt;
+  document.body.classList.add("viewing-photo");
+  if (viewer.showModal) viewer.showModal();
+  else viewer.setAttribute("open", ""); // iOS 15.0–15.3
+  close.focus({ preventScroll: true });
+  function setZoom(active) {
+    canvas.classList.toggle("zoomed", active);
+    zoom.textContent = active ? "Ver completa" : "Ampliar 2×";
+    canvas.scrollLeft = (canvas.scrollWidth - canvas.clientWidth) / 2;
+    canvas.scrollTop = (canvas.scrollHeight - canvas.clientHeight) / 2;
+  }
+  setZoom(false);
+  zoom.onclick = full.onclick = () => setZoom(!canvas.classList.contains("zoomed"));
+  viewer.oncancel = (e) => { e.preventDefault(); close.click(); };
+  close.onclick = () => {
+    if (viewer.close) viewer.close();
+    else viewer.removeAttribute("open");
+    document.body.classList.remove("viewing-photo");
+    full.removeAttribute("src");
+    close.onclick = viewer.oncancel = zoom.onclick = full.onclick = null;
+    if (img.isConnected) img.focus({ preventScroll: true });
+  };
+}
+
 function parseQuickText(raw) {
   const { text, qty, unit } = parseQuantity(raw);
   const name = text.charAt(0).toUpperCase() + text.slice(1);
@@ -873,6 +938,10 @@ document.querySelectorAll(".backdrop").forEach((bd) =>
   }),
 );
 document.addEventListener("keydown", (e) => {
+  if ($("photoViewer").hasAttribute("open")) {
+    if (e.key === "Escape") { e.preventDefault(); $("photoClose").click(); }
+    return;
+  }
   if (e.key === "Escape") document.querySelectorAll(".backdrop.open").forEach((bd) => closeModal(bd.id));
 });
 
