@@ -17,13 +17,13 @@
       "category": "lifestyle",
       "versions": [
         {
-          "version": "2.4.1",
-          "buildVersion": "13",
-          "date": "2026-12-26T07:56:01Z",
-          "localizedDescription": "v2.4.1-build.13 · Correcciones en la lectura de tickets familiares, la comparación de precios por presentación y las cantidades a granel.",
-          "downloadURL": "https://github.com/Rena148/cesta-ios/releases/download/v2.4.1-build.13/Cesta.ipa",
-          "size": 8828303,
-          "sha256": "b13a65e252e79ae0bb2793ac33ec7ae94880ba62e1ee19aee3b1a248870e316e",
+          "version": "2.5.0",
+          "buildVersion": "14",
+          "date": "2026-12-27T02:54:30Z",
+          "localizedDescription": "v2.5.0-build.14 · Escaneo automático del código centrado, QR de estante de Walmart y lectura del precio impreso junto al QR.",
+          "downloadURL": "https://github.com/Rena148/cesta-ios/releases/download/v2.5.0-build.14/Cesta.ipa",
+          "size": 8848599,
+          "sha256": "3e4fab3d6870223b8b6a76419a481c3dcd84c1ea8eef1b317fda81aeb0215389",
           "minOSVersion": "15.0"
         }
       ],
