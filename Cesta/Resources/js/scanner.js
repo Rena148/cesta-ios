@@ -16,7 +16,7 @@ function scanMenu() {
         ${scanButton("liveScan", "Escanear en vivo", "primary-btn")}
         ${scanButton("labelScan", "Etiqueta · código y precio")}
         <div class="scan-pair">${scanButton("photoScan", "Tomar foto")}${scanButton("fileScan", "Elegir foto")}</div>
-        <small>En vivo, toca el código del envase. Para leer el precio, fotografía una sola etiqueta del estante completa.</small>
+        <small>Centra el QR o las barras y mantén el teléfono quieto un instante. En Walmart deja el precio visible a la izquierda del QR.</small>
       ` : ""}
       <form id="codeForm">
         <label for="manualCode">Código o enlace del producto</label>
@@ -28,7 +28,7 @@ function scanMenu() {
       <small role="status" id="scanNotice"></small>
       ${native ? `<div class="scan-consent">
         <label class="line"><input id="autoProduct" type="checkbox">Consultar en línea al escanear</label>
-        <small>Se consulta el código en UPCitemdb y Open Food Facts y se descarga la foto del catálogo. Tus fotos se quedan aquí.</small>
+        <small>El QR del estante se consulta en Walmart. Para las barras se busca información y foto en UPCitemdb y Open Food Facts. Tus imágenes se quedan en el dispositivo.</small>
       </div>` : ""}
     </div>`);
   if (fromEditor) $("manualCode").value = $("barcode").value;
@@ -52,7 +52,12 @@ function scanMenu() {
     notice.textContent = "";
     for (const r of Array.isArray(results) ? results : [results]) {
       const p = typeof r === "string" ? readProduct(r) : readProduct(r?.value, r?.upce);
-      if (p) unique.set(p.code, p);
+      if (!p) continue;
+      if (p.token) {
+        p.shelfText = r?.tag?.priceText || "";
+        p.hint = r?.tag?.title?.trim().slice(0, 120) || "";
+      }
+      unique.set(p.code, p);
     }
     if (shelfText !== null) {
       if (!unique.size) {
@@ -66,7 +71,8 @@ function scanMenu() {
         return;
       }
       if (!unique.size) unique.set("", { code: fromEditor ? $("barcode").value : "" });
-      for (const p of unique.values()) p.shelfText = shelfText;
+      // Never attach a whole frame's prices to individual codes.
+      if (unique.size === 1) unique.values().next().value.shelfText ??= shelfText;
     }
     if (!unique.size) {
       notice.textContent = "No reconocí un producto. Prueba con el código de barras del envase o escríbelo abajo.";
@@ -77,7 +83,9 @@ function scanMenu() {
     for (const p of unique.values()) {
       const b = document.createElement("button");
       b.className = "secondary-btn";
-      b.textContent = p.code;
+      const prices = p.token ? shelfPrices(p.shelfText, true) : [];
+      b.textContent = p.token ? ["Walmart", p.hint || p.token, prices.length === 1 && usd(prices[0] / 100)]
+        .filter(Boolean).join(" · ") : p.code;
       b.onclick = () => review(p);
       notice.append(b);
     }
@@ -197,8 +205,9 @@ async function receiptProducts(items, online, status, stop) {
 }
 
 function reviewProduct(product, auto) {
-  const { code } = product;
   const editor = draftItem;
+  // A shelf scan while editing a known package should keep its UPC.
+  const code = product.token && editor && gtin($("barcode").value) || product.code;
   const linked = catalog().find((i) => sameCode(code, i.barcode));
   const local = linked || state.history.flatMap((h) => h.items).find((i) => sameCode(code, i.barcode));
   const existing = !editor && state.items.includes(linked) ? linked : null;
@@ -220,7 +229,11 @@ function reviewProduct(product, auto) {
   const action = editor ? "Usar en el editor" : existing?.inList ? "Guardar cambios" : "Agregar a la lista";
   popup("Producto", `
     <div class="scan-stack">
-      <div class="scan-id">${esc(code || "Etiqueta sin código")} · EE. UU.</div>
+      <div class="scan-id">${esc(product.token ? "QR de Walmart" : code || "Etiqueta sin código")} · EE. UU.</div>
+      ${product.token ? `<div class="scan-source">
+        <small id="tagStatus" role="status">Comprueba que la etiqueta corresponda al envase.</small>
+        ${native ? scanButton("resolveTag", "Consultar en Walmart", "text-action") : ""}
+      </div>` : ""}
       <input class="input" aria-label="Nombre del producto" id="scanName" maxlength="120" placeholder="Nombre del producto" value="${esc(name)}">
       <div id="scanPreview">
         <img id="scanPhoto" alt="Foto del producto" hidden>
@@ -231,11 +244,12 @@ function reviewProduct(product, auto) {
         </div>
       </div>
       <div class="scan-source">
-        <small id="productStatus" role="status">${local ? "Guardado en Cesta" : product.hint ? "Nombre sugerido por el enlace" :
+        <small id="productStatus" role="status">${local ? "Guardado en Cesta" : product.token ? "Revisa el nombre y la presentación de la etiqueta." : product.hint ? "Nombre sugerido por el enlace" :
           product.shelfText != null ? "Comprueba que sea la presentación correcta." :
           lookup ? "Busca el nombre y las ofertas por código." : gtin(code) ? "Consulta automática disponible en iOS." :
           /^\d{12,14}$/.test(code) ? "Verifica los dígitos. El código no pasa la validación GTIN." : "Código de tienda · Verifica el artículo en su sitio."}</small>
         ${lookup ? scanButton("getProduct", "Consultar en línea", "text-action") : ""}
+        ${native && product.token && !lookup ? scanButton("scanPackage", "Leer barras para buscar foto y descripción", "text-action") : ""}
       </div>
       <div class="line">
         <label for="scanQty">Cantidad · ${esc(unit)}</label>
@@ -325,7 +339,8 @@ function reviewProduct(product, auto) {
   function updateShop() {
     const id = shop.value, store = storesUS[id], a = $("shopLink");
     const direct = product.store === id && product.url;
-    const query = remote?.name || product.hint || field.value.trim() || code;
+    const query = remote?.name || field.value.trim() || product.hint || (product.token ? "" : code);
+    a.hidden = !direct && !query;
     a.href = direct || store.search + encodeURIComponent(query);
     a.textContent = direct ? "Ver artículo ↗" : id === "woot" ? "Google ↗" : "Buscar ↗";
     $("storeHelp").textContent = product.shelfText != null ? "Verifica el precio de venta y las condiciones de la promoción." :
@@ -344,6 +359,41 @@ function reviewProduct(product, auto) {
   shop.onchange = updateShop;
   field.oninput = () => { edited = true; updateShop(); };
   updateShop();
+  if (native && product.token) {
+    const resolve = $("resolveTag"), message = $("tagStatus");
+    resolve.onclick = async () => {
+      resolve.disabled = true;
+      message.textContent = "Consultando el QR en Walmart…";
+      try {
+        const id = (await rpc("product", { provider: "walmart", code: product.token }))?.itemID;
+        if (!scanOpen(message)) return;
+        if (typeof id !== "string" || !/^\d{4,16}$/.test(id)) throw Error();
+        product.url = "https://www.walmart.com/ip/" + id;
+        message.textContent = "Walmart · Artículo " + id + ". El precio se lee del estante.";
+        resolve.remove();
+        updateShop();
+      } catch {
+        message.textContent = "Walmart no pudo confirmar el artículo. Puedes usar la etiqueta.";
+        resolve.textContent = "Reintentar";
+        resolve.disabled = false;
+      }
+    };
+    if (auto) resolve.click();
+    const pack = $("scanPackage");
+    if (pack) pack.onclick = async () => {
+      pack.disabled = true;
+      try {
+        const result = await rpc("liveScan");
+        if (!result || !scanOpen(message)) return;
+        const next = readProduct(result.value, result.upce);
+        if (!gtin(next?.code)) throw Error();
+        reviewProduct({ ...next, store: "walmart", shelfText: product.shelfText,
+          fromTag: { name: edited ? field.value : "", qty: $("scanQty").value, price: amount.value, priceMode } }, auto);
+      } catch {
+        status.textContent = "Centra las barras del envase o usa la opción de foto en Otro código.";
+      } finally { pack.disabled = false; }
+    };
+  }
   if (lookup) {
     const button = $("getProduct");
     function showProduct(data) {
@@ -388,8 +438,12 @@ function reviewProduct(product, auto) {
     };
     if (auto) button.click();
   }
-  function showShelf(text) {
-    const options = $("shelfOptions"), values = shelfPrices(text);
+  function showShelf(text, focused = false) {
+    const options = $("shelfOptions"), values = shelfPrices(text, focused);
+    if (focused && !amount.value && values.length === 1 && /^\s*\$\s*\d{1,4}(?:\s*[.,]\s*|\s+)\d{2}\s*$/.test(text)) {
+      choosePrice(values[0] / 100, "Precio leído del estante · Revisa los centavos y el producto.");
+      return;
+    }
     options.textContent = values.length ? "Toca el precio del envase completo. El importe por onza suele ser menor." :
       "No se leyó el precio. Acerca la cámara o escríbelo.";
     for (const n of values) {
@@ -401,7 +455,18 @@ function reviewProduct(product, auto) {
     }
   }
   if (native) $("shelf").onclick = () => capture("shelf", showShelf);
-  if (product.shelfText != null) showShelf(product.shelfText);
+  if (product.fromTag) {
+    const tag = product.fromTag;
+    if (tag.name) { field.value = tag.name; field.oninput(); }
+    $("scanQty").value = tag.qty;
+    if (tag.price) {
+      amount.value = tag.price;
+      priceMode = tag.priceMode;
+      amount.oninput();
+      $("shelfOptions").textContent = "Comprueba que el precio corresponda a este envase.";
+    } else showShelf(product.shelfText, true);
+    priceLabel();
+  } else if (product.shelfText != null) showShelf(product.shelfText, !!product.token);
   $("againScan").onclick = scanMenu;
   function apply(quick, cart = false) {
     if (pending) return;

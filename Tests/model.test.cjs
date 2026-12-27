@@ -291,6 +291,21 @@ test("solo enlaces de producto de EE. UU. y sin parámetros de seguimiento", () 
     "javascript:alert(1)", "http://walmart.com/ip/12345", "https://walmart.com/login", "WIFI:S:42;"])
     assert.equal(readProduct(bad), null);
 });
+test("QR de estante Walmart sin esquema y sin parámetros de rastreo", () => {
+  for (const prefix of ["", "https://"]) {
+    const tag = readProduct(prefix + "w-mt.co/q/10aBC2D03E0000?ref=shop");
+    assert.deepEqual(tag, { code: "wmqr.10aBC2D03E0000", store: "walmart", token: "10aBC2D03E0000" });
+    assert.equal(gtin(tag.code), "");
+  }
+  for (const bad of ["w-mt.co.example.org/q/abc123", "w-mt.co/q/abc123/page", "w-mt.co/u/abc123",
+    "http://w-mt.co/q/abc123", "https://user@w-mt.co/q/abc123", "w-mt.co/q/abc%2F123"])
+    assert.equal(readProduct(bad), null);
+  assert.equal(readProduct("https://www.walmart.com/ip/seort/12345678?adid=test").hint, "");
+  assert.deepEqual(shelfPrices("$1498"), []);
+  assert.deepEqual(shelfPrices("$1498", true), [1498]);
+  assert.deepEqual(shelfPrices("14 98", true), [1498]);
+  assert.deepEqual(shelfPrices("5222", true), []);
+});
 test("consulta por identificador exacto, con respaldo de Open Food Facts", () => {
   const code = "049000042566";
   const other = { title: "Otro producto", upc: "036000291452" };

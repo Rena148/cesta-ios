@@ -720,7 +720,7 @@ function capture(op, onResult, input = $("visionInput")) {
     try {
       const img = await loadImageFromBlob(f),
         c = document.createElement("canvas"),
-        scale = Math.min(1, (op === "receipt" ? 3200 : 2000) / Math.max(img.width, img.height));
+        scale = Math.min(1, 3200 / Math.max(img.width, img.height));
       c.width = img.width * scale;
       c.height = img.height * scale;
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);

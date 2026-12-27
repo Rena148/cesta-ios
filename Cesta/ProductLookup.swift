@@ -2,7 +2,7 @@ import Foundation
 import ImageIO
 import UIKit
 
-// Never use a scanned URL as a network destination. Only send the GTIN.
+// Construct all requests from validated identifiers. Never follow a scanned URL.
 final class ProductLookup: NSObject, URLSessionTaskDelegate {
     private static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -19,6 +19,10 @@ final class ProductLookup: NSObject, URLSessionTaskDelegate {
     }
 
     static func endpoint(_ provider: String, code: String) -> URL? {
+        if provider == "walmart" {
+            guard code.range(of: #"\A[A-Za-z0-9_-]{6,40}\z"#, options: .regularExpression) != nil else { return nil }
+            return URL(string: "https://w-mt.co/q/\(code)")
+        }
         guard [8, 12, 13, 14].contains(code.utf8.count),
               code.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
         switch provider {
@@ -30,16 +34,31 @@ final class ProductLookup: NSObject, URLSessionTaskDelegate {
         }
     }
 
+    // The shelf QR resolves to a product redirect. Discard tracking parameters
+    // and accept only a US item number, never the redirect destination itself.
+    static func walmartID(_ location: String?) -> String? {
+        guard let location = location, location.utf8.count <= 2048,
+              let path = location.range(of: #"\Ahttps://(?:www\.|m\.)?walmart\.com/ip/(?:[A-Za-z0-9_-]+/)?[0-9]{4,16}/?(?=[?#]|\z)"#,
+                                        options: .regularExpression) else { return nil }
+        return location[path].split(separator: "/").last.map(String.init)
+    }
+
     static func lookup(_ args: JSONObject, reply: @escaping BridgeReply) {
         guard let code = args["code"] as? String, let provider = args["provider"] as? String,
               let url = endpoint(provider, code: code) else { reply(nil, "Código no válido"); return }
         var request = URLRequest(url: url)
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Cesta/2.4.1 (https://github.com/Rena148/cesta-ios)", forHTTPHeaderField: "User-Agent")
+        if provider != "walmart" { request.setValue("application/json", forHTTPHeaderField: "Accept") }
+        request.setValue("Cesta/2.5.0 (https://github.com/Rena148/cesta-ios)", forHTTPHeaderField: "User-Agent")
         session.dataTask(with: request) { data, response, error in
             let status = (response as? HTTPURLResponse)?.statusCode
             var result: JSONObject?
-            if error == nil, status == 200, let data = data, data.count <= 1_000_000 {
+            if provider == "walmart" {
+                if error == nil, let http = response as? HTTPURLResponse,
+                   [301, 302, 303, 307, 308].contains(http.statusCode),
+                   let id = walmartID(http.value(forHTTPHeaderField: "Location")) {
+                    result = ["itemID": id]
+                }
+            } else if error == nil, status == 200, let data = data, data.count <= 1_000_000 {
                 result = (try? JSONSerialization.jsonObject(with: data)) as? JSONObject
             } else if status == 404 && provider == "food" {
                 result = ["status": 0]

@@ -1,6 +1,6 @@
-# Cesta 2.4 para iPhone y iPad
+# Cesta 2.5 para iPhone y iPad
 
-Cesta organiza listas de compras con fotos, precios y presupuestos en el dispositivo. El proyecto combina SwiftUI, WKWebView y recursos web locales. La versión de código es 2.4.1. La [fuente de SideStore](source.json) describe la última compilación publicada y solo se actualiza después de publicar una IPA nueva.
+Cesta organiza listas de compras con fotos, precios y presupuestos en el dispositivo. El proyecto combina SwiftUI, WKWebView y recursos web locales. La versión de código es 2.5.0. La [fuente de SideStore](source.json) describe la última compilación publicada y solo se actualiza después de publicar una IPA nueva.
 
 ## Usar la app
 
@@ -14,7 +14,10 @@ Cesta organiza listas de compras con fotos, precios y presupuestos en el disposi
 
 ## Escanear en Estados Unidos
 
-1. En **Comprar**, **Modo supermercado** o el editor, toca **Escanear**. En equipos compatibles con iOS 16 o posterior, elige **Escanear en vivo** y toca el código resaltado. También puedes tomar o elegir una foto, escribir el código o pegar un enlace de producto. Si aparecen varios códigos, selecciona el del envase.
+1. En **Comprar**, **Modo supermercado** o el editor, toca **Escanear**. En equipos compatibles con iOS 16 o posterior, elige **Escanear en vivo**. Centra el código y mantén el teléfono quieto medio segundo. Si dos códigos están igual de cerca, mueve el teléfono hacia uno o toca el que quieres. También puedes tomar o elegir una foto, escribir el código o pegar un enlace de producto.
+   - **Estantes de Walmart EE. UU.** Centra el QR y deja visibles el nombre y el precio completo a la izquierda. Para las etiquetas `w-mt.co/q/`, Cesta intenta leer ambos en el dispositivo al capturar la imagen. Si identifica un único importe claro con signo de dólar y centavos, lo propone en el campo vacío. Revisa siempre el producto y el precio antes de guardar.
+   - **Consultar en Walmart** envía únicamente el identificador corto a `w-mt.co` para obtener el número de artículo. Puedes activar **Consultar en línea al escanear** una vez para automatizarlo. La consulta no requiere iniciar sesión ni abre el navegador. El precio procede del texto visible en la etiqueta. La consulta del QR no devuelve el precio de caja de tu sucursal.
+   - Si necesitas foto y descripción, usa **Leer barras para buscar foto y descripción** en la ficha del QR. Revisa el precio al cambiar al código del envase. El QR y el UPC son identificadores distintos. Si ya guardaste el UPC, escanea la etiqueta desde el editor del producto para conservarlo.
 2. Para identificar un UPC, EAN o GTIN nuevo, usa **Consultar en línea** o activa **Consultar en línea al escanear** en el dispositivo. Cesta consulta el código en [UPCitemdb](https://devs.upcitemdb.com/) y, si faltan datos, en [Open Food Facts](https://world.openfoodfacts.org/data) (datos ODbL, fotos CC BY-SA). Puede descargar la foto de los servidores de imágenes de los proveedores y las tiendas. Tus fotos, listas y ubicación se quedan aquí. Cesta reutiliza resultados durante 15 minutos.
    - Comprueba la foto, descripción y presentación. La información puede estar en inglés, faltar o pertenecer a un empaque anterior. Usa **Quitar foto** o **Continuar sin foto** si es necesario. En **Editar detalles** puedes corregir la descripción o usar tu propia imagen.
    - Al guardar, Cesta conserva en el dispositivo una copia de la imagen y la descripción para consultas sin conexión. El respaldo completo incluye ambas. El intercambio de una sola lista excluye fotos y descripciones.

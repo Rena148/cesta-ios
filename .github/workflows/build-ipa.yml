@@ -123,7 +123,7 @@ jobs:
           gh release create "${{ needs.build-ipa.outputs.tag }}" Cesta.ipa \
             --target "${{ github.sha }}" \
             --title "Cesta ${{ needs.build-ipa.outputs.tag }}" \
-            --notes "Mejoras al leer tickets con productos en varias líneas y códigos equivalentes. El historial distingue presentaciones al comparar precios. Los controles de cantidad conservan milésimas. Exporta un respaldo antes de actualizar." \
+            --notes "Centra las barras o el QR para escanear sin tocar. En las etiquetas de Walmart de EE. UU. deja visible el precio a la izquierda. Cesta intenta leerlo en el dispositivo. La consulta opcional del QR identifica el artículo en Walmart. Revisa el importe antes de guardar. Exporta un respaldo antes de actualizar." \
             --latest
 
       - name: Update SideStore source.json
@@ -176,7 +176,7 @@ jobs:
                               "version": os.environ["VERSION"],
                               "buildVersion": build_num,
                               "date": rel_date,
-                              "localizedDescription": f"{tag} · Correcciones en la lectura de tickets familiares, la comparación de precios por presentación y las cantidades a granel.",
+                              "localizedDescription": f"{tag} · Escaneo automático del código centrado, QR de estante de Walmart y lectura del precio impreso junto al QR.",
                               "downloadURL": download_url,
                               "size": size,
                               "sha256": sha,

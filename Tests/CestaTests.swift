@@ -46,6 +46,45 @@ final class CestaTests: XCTestCase {
         XCTAssertTrue(codes.contains { $0["value"] as? String == link })
     }
 
+    func testWalmartShelfQR() throws {
+        // Standalone synthetic QR with no visible price, generated with ZXing.
+        let png = "iVBORw0KGgoAAAANSUhEUgAAAXIAAAFyAQAAAADAX2ykAAAClklEQVR4nO2bTY7bMAyFH9kCzi5HcHoSz65n7i4+yKDxDTI7B+iEBSk5Px5AUmbq1In5IUAs88EQGIKiaIUEt9DyTXLA9Wk4Yx/j+jScsY9xfRrO2Me4Pg1n7GNcn4Yz9jGun4N/DjSwEXqJoxUAORl05L/XYuJZAgDJtgrXb6SGJgy2d55PKVysDLi+0D/dOSOsziOE3HH2ovszDT+bnjQVkGaFfhbzycA5wQjXT+6fpgc6RrsCbaZ4fhJOmz/g+on8U8cMEtaX+ghUoRWm1cfx688vhEuFEdf/W/98j99WawaaXyQdDyHQRkv1ueez6x8wHqqLrrhojtD4OJBe3nk+7PoH9M+B0Fkk6ValvVpf2hXwFm7ebz7l8A1axfVl+YR0ial66X5YIul0VSHUv7npYdkl4v5Mww+uh3Wzesjumza6rAy9bnv1kP1ptJ3b/Nn1E8SDiMaDhYX1N4Z42Fn/E+vjqQ3q/k/DT7IfAd6p2QrV77pskJag1WC5LEPnNn92/QzWlysskZBeQakE63DT88ly6g3Uf2wpUcLCErm46fGwvPywO9Ub55H1Pz0eFlRvHFaoX+3SGhW9tbwM26eu99L+nOf82fVT9T/FLoU1OegHoHpnsaInM7wfXgQv/XwXrPu1Ca/ZIPQCWP151/mUwzdoFdeX7WclfJEmkosXKSQ4WJLRl/KK+zMNP4u+O53o0oMYAQw3Y1E65/kXwqXCiOvRhDaodkPD3lX2g3fcPzl46XqxCiMc66FNeN8aD/n8l/lk4JxghOsL++f1UHGIri8gPc9D8dZ67/3zpfU/I+EghvU/KwsCe7/m/fCl6Mn/7/xQvxe7PgmnzR9wfRrO2Me4Pg1n7GNcn4Yz9jGuTzO1f/4C14RJQirWsMcAAAAASUVORK5CYII="
+        let codes = try XCTUnwrap(try Capture.recognize(["op": "scan", "image": png]) as? [JSONObject])
+        let token = "10aBC2D03E0000"
+        let value = "w-mt.co/q/" + token
+        let found = try XCTUnwrap(codes.first { $0["value"] as? String == value })
+        XCTAssertEqual((found["tag"] as? JSONObject)?["priceText"] as? String, "")
+        XCTAssertTrue(Capture.isShelfQR("https://" + value))
+        XCTAssertFalse(Capture.isShelfQR("https://example.org/" + value))
+        XCTAssertEqual(ProductLookup.endpoint("walmart", code: token)?.absoluteString, "https://" + value)
+        XCTAssertNil(ProductLookup.endpoint("walmart", code: token + "?redirect"))
+        let location = "https://www.walmart.com/ip/seort/12345678901?adid=test"
+        XCTAssertEqual(ProductLookup.walmartID(location), "12345678901")
+        for unsafe in ["https://walmart.com.evil.com/ip/12345", "https://walmart.com/blocked",
+                       "https://walmart.com/ip/12345/file", "https://walmart.com/ip/12345abc"] {
+            XCTAssertNil(ProductLookup.walmartID(unsafe))
+        }
+    }
+
+    func testCenteredScannerAndShelfPriceIsolation() {
+        let view = CGRect(x: 0, y: 0, width: 400, height: 800)
+        func target(_ x: CGFloat) -> ScanTarget {
+            ScanTarget(value: String(describing: x), upce: false, center: CGPoint(x: x, y: 400))
+        }
+        XCTAssertNil(ScanTarget.closest([target(30)], in: view))
+        XCTAssertNil(ScanTarget.closest([target(175), target(225)], in: view))
+        XCTAssertEqual(ScanTarget.closest([target(250), target(200)], in: view)?.center.x, 200)
+        let frame = CGRect(x: 0, y: 0, width: 1200, height: 1600)
+        let qr = CGRect(x: 699, y: 1418, width: 106, height: 124)
+        let tag = Capture.tagRegions(qr, in: frame)
+        XCTAssertTrue(tag.price.contains(CGPoint(x: 484, y: 1440)))
+        XCTAssertTrue(tag.price.contains(CGPoint(x: 580, y: 1500)))
+        XCTAssertFalse(tag.price.contains(CGPoint(x: 520, y: 280)))
+        XCTAssertFalse(tag.price.intersects(qr))
+        XCTAssertTrue(tag.title.contains(CGPoint(x: 525, y: 1575)))
+        XCTAssertTrue(Capture.tagRegions(qr.offsetBy(dx: -500, dy: 0), in: frame).price.isNull)
+    }
+
     func testProductEndpoints() throws {
         let upc = try XCTUnwrap(ProductLookup.endpoint("upc", code: "049000042566"))
         XCTAssertEqual(upc.host, "api.upcitemdb.com")

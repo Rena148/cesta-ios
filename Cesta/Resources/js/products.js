@@ -41,6 +41,9 @@ function readProduct(raw, upce = false) {
     const code = expandUPCE(text);
     return code ? { code } : null;
   }
+  // US shelf tags omit the scheme. The case-sensitive token is not a UPC.
+  const tag = text.match(/^(?:https:\/\/)?w-mt\.co\/q\/([a-z0-9_-]{6,40})\/?(?:[?#].*)?$/i);
+  if (tag) return { code: "wmqr." + tag[1], store: "walmart", token: tag[1] };
   if (/^https:\/\//i.test(text)) {
     let url;
     try { url = new URL(text); } catch { return null; }
@@ -73,6 +76,7 @@ function readProduct(raw, upce = false) {
     }
     if (!barcodeOK(code)) return null;
     let hint = match[1] || (store === "woot" ? id : "");
+    if (store === "walmart" && hint === "seort") hint = "";
     try { hint = decodeURIComponent(hint); } catch { return null; }
     const cleanPath = store === "amazon" ? "/dp/" + id : path;
     return { code, store, hint: hint.replace(/[-_+]+/g, " ").trim().slice(0, 120),
@@ -125,7 +129,14 @@ function recentOffer(offers, store, now = Date.now()) {
   ).sort((a, b) => b.updated_t - a.updated_t)[0];
 }
 
-function shelfPrices(text) {
+function shelfPrices(text, focused = false) {
+  // OCR may flatten the two raised cents into the dollar digits. Only offer
+  // this interpretation in the price crop, and require manual confirmation.
+  if (focused) {
+    const joined = text.trim().match(/^\$\s*(\d{3,6})$/);
+    if (joined && +joined[1]) return [+joined[1]];
+    if (/^\s*\d{1,4}\s+\d{2}\s*$/.test(text)) text = "$" + text;
+  }
   // Some shelf tags print cents above the baseline. Require a dollar sign for split digits.
   const candidates = new Set();
   const pattern = /(?:^|[^\d.,-])(?:\$\s*(\d{1,4})\s+(\d{2})|(\d{1,3}(?:,\d{3})+|\d{1,5})\s*[.,]\s*(\d{2})|(\d{1,2})\s*¢)(?!\d)/g;
